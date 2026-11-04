@@ -1,0 +1,23 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mathhub-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mathhub
+      MYSQL_USER: ${DATABASE_USERNAME:-mathhub}
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:-mathhub-dev-only}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-dev-only}
+      TZ: UTC
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mathhub-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mathhub-mysql-data:

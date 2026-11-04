@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { siComsol, siJetbrains, siLatex, siOrigin, siPosit, siPython, siWolframmathematica, siZotero } from 'simple-icons'
+import ToolIcon from './components/icons/ToolIcon.vue'
+
+const query = ref('')
+const activeCategory = ref('全部')
+const pauseTools = ref(false)
+const showAccessNotice = ref(false)
+const prefersReducedMotion = ref(false)
+let motionPreference: MediaQueryList | undefined
+function syncMotionPreference(event: MediaQueryListEvent) {
+  prefersReducedMotion.value = event.matches
+}
+onMounted(() => {
+  motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+  prefersReducedMotion.value = motionPreference.matches
+  motionPreference.addEventListener('change', syncMotionPreference)
+})
+onBeforeUnmount(() => motionPreference?.removeEventListener('change', syncMotionPreference))
+
+function focusResults() {
+  const targetId = visibleTools.value.length
+    ? 'tools'
+    : visibleCourses.value.length
+      ? 'courses'
+      : visibleCompetitions.value.length
+        ? 'competitions'
+        : 'tools'
+  document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const categories = ['全部', '建模软件', '编程计算', '数据分析', '科研效率']
+const tools = [
+  { name: 'Python', type: '编程计算', tag: '数据与算法', icon: siPython, url: 'https://www.python.org' },
+  { name: 'Origin', type: '数据分析', tag: '科研绘图', icon: siOrigin, url: 'https://www.originlab.com' },
+  { name: 'COMSOL', type: '建模软件', tag: '多物理场仿真', icon: siComsol, url: 'https://www.comsol.com' },
+  { name: 'Zotero', type: '科研效率', tag: '文献管理', icon: siZotero, url: 'https://www.zotero.org' },
+  { name: 'LaTeX', type: '科研效率', tag: '论文排版', icon: siLatex, url: 'https://www.latex-project.org' },
+  { name: 'Mathematica', type: '建模软件', tag: '符号与数值计算', icon: siWolframmathematica, url: 'https://www.wolfram.com/mathematica/' },
+  { name: 'JetBrains', type: '编程计算', tag: '开发工具', icon: siJetbrains, url: 'https://www.jetbrains.com' },
+  { name: 'Posit', type: '数据分析', tag: 'R 与数据科学', icon: siPosit, url: 'https://posit.co' },
+]
+const visibleTools = computed(() => tools.filter((tool) => {
+  const categoryMatches = activeCategory.value === '全部' || tool.type === activeCategory.value
+  const queryMatches = `${tool.name} ${tool.tag}`.toLowerCase().includes(query.value.trim().toLowerCase())
+  return categoryMatches && queryMatches
+}))
+const canLoopTools = computed(() => !query.value.trim() && activeCategory.value === '全部')
+const canAnimateTools = computed(() => canLoopTools.value && !prefersReducedMotion.value)
+function handleHeroMove(event: PointerEvent) {
+  if (event.pointerType !== 'mouse' || prefersReducedMotion.value) return
+  const section = event.currentTarget as HTMLElement
+  const bounds = section.getBoundingClientRect()
+  section.style.setProperty('--pointer-x', `${((event.clientX - bounds.left) / bounds.width) * 100}%`)
+  section.style.setProperty('--pointer-y', `${((event.clientY - bounds.top) / bounds.height) * 100}%`)
+  section.style.setProperty('--parallax-x', `${((event.clientX - bounds.left) / bounds.width - 0.5) * -14}px`)
+  section.style.setProperty('--parallax-y', `${((event.clientY - bounds.top) / bounds.height - 0.5) * -9}px`)
+}
+function resetHeroPosition(event: PointerEvent) {
+  const section = event.currentTarget as HTMLElement
+  section.style.setProperty('--pointer-x', '58%')
+  section.style.setProperty('--pointer-y', '42%')
+  section.style.setProperty('--parallax-x', '0px')
+  section.style.setProperty('--parallax-y', '0px')
+}
+
+const courses = [
+  { title: '数学建模方法与实践', detail: '从问题分析到模型求解，建立完整建模思维。', meta: '内容待接入', icon: '∑', color: 'lavender' },
+  { title: '优化模型与算法', detail: '掌握规划模型、启发式算法与求解器使用。', meta: '内容待接入', icon: '⌘', color: 'mint' },
+  { title: '数据分析与可视化', detail: '用数据讲清问题，让结果更直观、更可信。', meta: '内容待接入', icon: '⌁', color: 'peach' },
+]
+const visibleCourses = computed(() => courses.filter((course) =>
+  `${course.title} ${course.detail}`.toLowerCase().includes(query.value.trim().toLowerCase()),
+))
+
+const competitions = [
+  { name: '全国大学生数学建模竞赛', label: '赛事样例', description: '面向高校学生的年度数学建模赛事', icon: '🏆' },
+  { name: '美国大学生数学建模竞赛', label: '赛事样例', description: '培养跨学科问题分析与英文写作能力', icon: '🌐' },
+]
+const visibleCompetitions = computed(() => competitions.filter((item) =>
+  `${item.name} ${item.label} ${item.description}`.toLowerCase().includes(query.value.trim().toLowerCase()),
+))
+</script>
+
+<template>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="MathHub 首页">
+        <span class="brand-mark">M<span>.</span></span>
+        <span>MathHub</span>
+      </a>
+      <nav class="main-nav" aria-label="主导航">
+        <a href="#courses">课程</a><a href="#competitions">竞赛</a><a href="#tools">工具</a><a href="#knowledge">知识图谱</a>
+      </nav>
+      <div class="header-actions"><a class="assistant-link" href="#assistant"><span>✳</span> AI 助手</a><button class="login-button" type="button" :aria-expanded="showAccessNotice" aria-controls="access-note" @click="showAccessNotice = !showAccessNotice">登录 / 注册</button></div>
+      <div id="access-note" v-show="showAccessNotice" class="access-note" role="status">身份认证入口会在账号与权限模块接入后开放。</div>
+    </header>
+
+    <main id="top">
+      <section class="hero" @pointermove="handleHeroMove" @pointerleave="resetHeroPosition">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="eyebrow-dot"></span> 数学建模 · 科研学习 · 竞赛实践</div>
+          <h1>让知识流动，<br /><span>让建模更有力量。</span></h1>
+          <p>从数学建模到人工智能，从理论学习到竞赛实践，<br class="desktop-break" />构建你的智能科研学习空间。</p>
+          <form class="search-box" @submit.prevent="focusResults">
+            <span class="search-icon">⌕</span><input v-model="query" aria-label="搜索课程、工具与竞赛" placeholder="搜索课程、工具或竞赛..." /><kbd>↵</kbd>
+          </form>
+          <div class="hero-links"><a href="#courses">探索课程 <span>↗</span></a><a href="#competitions">了解竞赛 <span>↗</span></a></div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="math-card card-back"><span>∫</span><small>积分与变化</small></div>
+          <div class="math-card card-front"><div class="card-label">MODEL / 01</div><div class="graph"><i></i><i></i><i></i><i></i><i></i><b></b></div><strong>从数据中<br />发现规律</strong><small>Observe · Model · Solve</small></div>
+          <div class="floating-note note-top"><span>↗</span> 问题拆解</div><div class="floating-note note-bottom"><span>✳</span> 灵感连接中</div>
+          <span class="formula formula-a">f(x) = ax² + bx + c</span><span class="formula formula-b">∇ · F = 0</span>
+        </div>
+      </section>
+
+      <section id="tools" class="section tools-section">
+        <div class="section-heading"><div><div class="section-kicker">YOUR TOOLBOX</div><h2>科研工具，一站连接</h2><p>使用准确的品牌标识，并从卡片直达软件官方站点。</p></div><button class="marquee-toggle" type="button" :aria-pressed="pauseTools" :disabled="!canAnimateTools" @click="pauseTools = !pauseTools">{{ !canAnimateTools ? '静态浏览' : pauseTools ? '继续滚动' : '暂停滚动' }}</button></div>
+        <div class="category-row" aria-label="科研工具分类"><button v-for="category in categories" :key="category" type="button" :aria-pressed="activeCategory === category" :class="{ active: activeCategory === category }" @click="activeCategory = category">{{ category }}</button></div>
+        <div class="tool-viewport" :class="{ manual: !canLoopTools || prefersReducedMotion }">
+          <div class="tool-track" :class="{ paused: pauseTools || !canAnimateTools, static: !canLoopTools }">
+            <div class="tool-group">
+              <a v-for="tool in visibleTools" :key="tool.name" class="tool-card" :href="tool.url" target="_blank" rel="noopener noreferrer" :aria-label="`${tool.name} 官方网站（新窗口）`"><div class="tool-top"><ToolIcon :icon="tool.icon" :label="`${tool.name} 品牌图标`" /><span class="external" aria-hidden="true">↗</span></div><h3>{{ tool.name }}</h3><div class="tool-bottom"><span>{{ tool.tag }}</span><span class="arrow">官方站点</span></div></a>
+            </div>
+            <div v-if="canAnimateTools" class="tool-group" aria-hidden="true">
+              <a v-for="tool in visibleTools" :key="`duplicate-${tool.name}`" class="tool-card" :href="tool.url" tabindex="-1" aria-hidden="true"><div class="tool-top"><ToolIcon :icon="tool.icon" :label="tool.name" decorative /><span class="external">↗</span></div><h3>{{ tool.name }}</h3><div class="tool-bottom"><span>{{ tool.tag }}</span><span class="arrow">官方站点</span></div></a>
+            </div>
+          </div>
+          <div v-if="visibleTools.length === 0" class="empty-tools">没有匹配的工具，试试其他关键词。</div>
+        </div>
+      </section>
+
+      <section id="courses" class="section course-section">
+        <div class="section-heading"><div><div class="section-kicker">LEARN BY DOING</div><h2>从课程开始，逐步建立模型直觉</h2><p>以下为首页课程卡片样例，课程与资源数据将在后续接入。</p></div></div>
+        <div v-if="visibleCourses.length" class="course-grid"><article v-for="course in visibleCourses" :key="course.title" class="course-card"><div class="course-art" :class="course.color"><div class="course-glyph">{{ course.icon }}</div><span class="course-orbit"></span></div><div class="course-info"><span class="course-label">课程样例</span><h3>{{ course.title }}</h3><p>{{ course.detail }}</p><div class="course-meta">{{ course.meta }}</div></div></article></div><div v-else class="search-empty">没有匹配的课程。</div>
+      </section>
+
+      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>赛事卡片为首页样例，正式赛事与赛题资源将在后续接入。</p></div></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
+
+      <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>关系示意展示课程概念、建模方法与工具之间的连接；正式图谱尚未接入业务数据。</p></div><span class="preview-label">关系示意 · 样例</span></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
+
+      <section id="assistant" class="assistant-banner"><div class="assistant-spark" aria-hidden="true">✳</div><div><span>AI WORKSPACE · PLANNED</span><h2>AI 学习工作空间</h2><p>后续阶段接入课程资料检索、引用来源与对话记录；当前首页展示仅为产品规划。</p></div><span class="planned-badge">规划中</span></section>
+    </main>
+    <footer><a class="brand footer-brand" href="#top"><span class="brand-mark">M<span>.</span></span><span>MathHub</span></a><span>让每一次建模探索，都有迹可循。</span><span>© 2026 MathHub</span></footer>
+  </div>
+</template>

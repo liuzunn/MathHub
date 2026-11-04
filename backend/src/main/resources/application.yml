@@ -1,0 +1,16 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: mathhub-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:mysql://localhost:3306/mathhub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}
+    username: ${DATABASE_USERNAME:mathhub}
+    password: ${DATABASE_PASSWORD:mathhub-dev-only}
+  flyway:
+    enabled: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
