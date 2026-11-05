@@ -26,6 +26,14 @@ public class CourseService {
                 result.getString("status")), user.getId(), user.getId(), user.getRoleCodes().contains("admin") ? 1 : 0);
     }
 
+    @Transactional
+    public CourseView createCourse(CourseCreateRequest request, org.mathhub.auth.MathHubUserPrincipal user) {
+        jdbcTemplate.update("INSERT INTO courses(code,title,description,owner_id,status) VALUES(?,?,?,?,'published')",
+                request.code().strip(), request.title().strip(), request.description(), user.getId());
+        return jdbcTemplate.queryForObject("SELECT id,code,title,description,owner_id,status FROM courses WHERE code=?",
+                (r,n)->new CourseView(r.getLong("id"),r.getString("code"),r.getString("title"),r.getString("description"),r.getLong("owner_id"),r.getString("status")), request.code().strip());
+    }
+
     public CourseView getCourse(long courseId) {
         try {
             return jdbcTemplate.queryForObject("""
@@ -60,4 +68,9 @@ public class CourseService {
             @jakarta.validation.constraints.NotBlank
             @jakarta.validation.constraints.Size(max = 200) String title,
             @jakarta.validation.constraints.Size(max = 10000) String description) {}
+
+    public record CourseCreateRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=64) String code,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=200) String title,
+            @jakarta.validation.constraints.Size(max=10000) String description) {}
 }

@@ -1,0 +1,82 @@
+package org.mathhub.resources;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.UUID;
+import org.mathhub.auth.MathHubUserPrincipal;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+public class ResourceService {
+    private final JdbcTemplate jdbc;
+    private final LocalFileStorage storage;
+    private final long maxBytes;
+    public ResourceService(JdbcTemplate jdbc, LocalFileStorage storage, @Value("${mathhub.storage.max-file-bytes:52428800}") long maxBytes) {
+        this.jdbc = jdbc; this.storage = storage; this.maxBytes = maxBytes;
+    }
+
+    @Transactional
+    public ResourceView upload(long courseId, String title, String visibility, MultipartFile file, MathHubUserPrincipal user) {
+        if (file == null || file.isEmpty()) throw new ResponseStatusException(BAD_REQUEST, "请选择一个文件。");
+        if (file.getSize() > maxBytes) throw new ResponseStatusException(PAYLOAD_TOO_LARGE, "文件超过上传大小限制。");
+        if (title == null || title.isBlank() || title.length() > 240) throw new ResponseStatusException(BAD_REQUEST, "标题必填且不能超过 240 个字符。");
+        if (!List.of("course", "public").contains(visibility)) throw new ResponseStatusException(BAD_REQUEST, "可见范围无效。");
+        String extension = extension(file.getOriginalFilename());
+        String mime = switch (extension) { case "pdf" -> "application/pdf"; case "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"; case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; default -> throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE, "仅支持 PDF、PPTX 与 DOCX 文件。"); };
+        String key;
+        try { key = storage.store(file, extension); }
+        catch (IOException e) { throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "文件保存失败。"); }
+        try {
+            String checksum = sha256(storage.resolve(key));
+            jdbc.update("INSERT INTO resources(course_id,uploader_id,title,resource_type,storage_key,mime_type,size_bytes,visibility,status,checksum) VALUES(?,?,?,?,?,?,?,?, 'ready',?)",
+                    courseId, user.getId(), title.strip(), extension, key, mime, file.getSize(), visibility, checksum);
+            Long id = jdbc.queryForObject("SELECT id FROM resources WHERE storage_key=?", Long.class, key);
+            audit(user.getId(), "resource.uploaded", id);
+            return get(id);
+        } catch (IOException e) { storage.deleteQuietly(key); throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "文件校验失败。"); }
+        catch (RuntimeException e) { storage.deleteQuietly(key); throw e; }
+    }
+
+    public List<ResourceView> listForCourse(long courseId, MathHubUserPrincipal user) {
+        boolean admin = user.getRoleCodes().contains("admin");
+        return jdbc.query("""
+                SELECT r.id,r.course_id,r.uploader_id,r.title,r.resource_type,r.mime_type,r.size_bytes,r.visibility,r.status,r.checksum,r.created_at
+                FROM resources r JOIN courses c ON c.id=r.course_id
+                WHERE r.course_id=? AND (r.status='published' OR r.uploader_id=? OR c.owner_id=? OR ?=1)
+                ORDER BY r.created_at DESC""",
+                (r,n)->map(r), courseId, user.getId(), user.getId(), admin ? 1 : 0);
+    }
+    public ResourceView get(long id) {
+        try { return jdbc.queryForObject("SELECT id,course_id,uploader_id,title,resource_type,mime_type,size_bytes,visibility,status,checksum,created_at FROM resources WHERE id=?", (r,n)->map(r), id); }
+        catch (EmptyResultDataAccessException e) { throw new ResponseStatusException(NOT_FOUND, "资源不存在。"); }
+    }
+    public Path file(long id) {
+        ResourceView resource = get(id);
+        try { return storage.resolve(jdbc.queryForObject("SELECT storage_key FROM resources WHERE id=?", String.class, id)); }
+        catch (IOException e) { throw new ResponseStatusException(NOT_FOUND, "文件不存在。"); }
+    }
+    @Transactional public ResourceView publish(long id, MathHubUserPrincipal user) { return change(id,"published","resource.published",user); }
+    @Transactional public ResourceView withdraw(long id, MathHubUserPrincipal user) { return change(id,"withdrawn","resource.withdrawn",user); }
+    private ResourceView change(long id,String status,String action,MathHubUserPrincipal user) {
+        ResourceView r=get(id);
+        if ("published".equals(status) && !List.of("ready","withdrawn").contains(r.status())) throw new ResponseStatusException(CONFLICT,"当前状态不能发布。");
+        if ("withdrawn".equals(status) && !"published".equals(r.status())) throw new ResponseStatusException(CONFLICT,"只有已发布资源可以撤回。");
+        jdbc.update("UPDATE resources SET status=? WHERE id=?",status,id); audit(user.getId(),action,id); return get(id);
+    }
+    private void audit(long actor,String action,long id) { jdbc.update("INSERT INTO audit_logs(actor_id,action,target_type,target_id,trace_id) VALUES(?,?,'resource',?,?)",actor,action,id,UUID.randomUUID().toString()); }
+    private String extension(String name) { if (name==null || !name.contains(".")) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE,"文件类型不支持。"); return name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT); }
+    private String sha256(Path path) throws IOException { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(path))); } catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);} }
+    private ResourceView map(java.sql.ResultSet r) throws java.sql.SQLException { return new ResourceView(r.getLong("id"),r.getLong("course_id"),r.getLong("uploader_id"),r.getString("title"),r.getString("resource_type"),r.getString("mime_type"),r.getLong("size_bytes"),r.getString("visibility"),r.getString("status"),r.getString("checksum"),r.getTimestamp("created_at").toInstant().toString()); }
+    public record ResourceView(long id,long courseId,long uploaderId,String title,String resourceType,String mimeType,long sizeBytes,String visibility,String status,String checksum,String createdAt) {}
+}

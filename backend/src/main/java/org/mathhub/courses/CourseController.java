@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.security.core.Authentication;
 import org.mathhub.auth.MathHubUserPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
 
 @RestController
 @RequestMapping("/api/v1/courses")
@@ -24,6 +25,12 @@ public class CourseController {
     @GetMapping
     public java.util.List<CourseService.CourseView> listCourses(Authentication authentication) {
         return courseService.listCourses((MathHubUserPrincipal) authentication.getPrincipal());
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAuthority('ROLE_TEACHER') or hasAuthority('ROLE_ADMIN')")
+    public CourseService.CourseView createCourse(@Valid @RequestBody CourseService.CourseCreateRequest request, Authentication authentication) {
+        return courseService.createCourse(request, (MathHubUserPrincipal) authentication.getPrincipal());
     }
 
     @GetMapping("/{courseId}")

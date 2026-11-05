@@ -9,6 +9,10 @@ server:
         secure: ${SESSION_COOKIE_SECURE:false}
         same-site: lax
 spring:
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_FILE_SIZE:50MB}
+      max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:52MB}
   application:
     name: mathhub-api
   datasource:
@@ -23,6 +27,9 @@ management:
       exposure:
         include: health,info
 mathhub:
+  storage:
+    local-path: ${UPLOAD_STORAGE_PATH:./var/uploads}
+    max-file-bytes: ${UPLOAD_MAX_FILE_BYTES:52428800}
   auth:
     bootstrap-admin:
       enabled: ${AUTH_BOOTSTRAP_ADMIN_ENABLED:false}

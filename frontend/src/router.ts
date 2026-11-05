@@ -3,6 +3,7 @@ import HomePage from './pages/HomePage.vue'
 import LoginPage from './pages/LoginPage.vue'
 import WorkspacePage from './pages/WorkspacePage.vue'
 import DirectoryPage from './pages/DirectoryPage.vue'
+import ResourceManagerPage from './pages/ResourceManagerPage.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -14,6 +15,7 @@ export const router = createRouter({
     { path: '/tools', component: DirectoryPage, meta: { directory: 'tools' } },
     { path: '/student', component: WorkspacePage, meta: { role: 'student' } },
     { path: '/teacher', component: WorkspacePage, meta: { role: 'teacher' } },
+    { path: '/teacher/resources', component: ResourceManagerPage, meta: { role: 'teacher' } },
     { path: '/admin', component: WorkspacePage, meta: { role: 'admin' } },
     { path: '/forbidden', component: () => import('./pages/ForbiddenPage.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },

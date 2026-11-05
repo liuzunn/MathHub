@@ -4,7 +4,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 3: portal and catalogs. Phase 2 added Spring Security session authentication, role-aware routes, account provisioning, and course-level access checks. This phase adds read-only course, competition, and research-tool directories backed by the existing schema and seed data. AI integration remains a later phase.
+Phase 4: resource management. Phase 2 added Spring Security session authentication and course-level access checks; phase 3 added read-only catalogs and seed data. This phase adds teacher course creation, local file upload, metadata, publish/withdraw, authorized downloads, and audit records. AI parsing and indexing remain later work.
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected.
 
@@ -34,6 +34,8 @@ mvn spring-boot:run
 ```
 
 The API listens on `http://localhost:8080`; its health endpoint is `/api/v1/health`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD` when connecting to MySQL. The initial migration is for a fresh development database; back up and review any existing database before applying migrations to it.
+
+Teacher accounts can create courses from the teacher workspace, then upload PDF/PPTX/DOCX resources (up to 50 MB by default). Files are stored under `backend/var/uploads` when the API runs from `backend`; configure `UPLOAD_STORAGE_PATH` and `UPLOAD_MAX_FILE_BYTES` to change this. The local upload directory is ignored by Git. Publishing marks the stored resource as available; document parsing/indexing is not part of this phase.
 
 For a fresh development database, set one-time administrator bootstrap values in the backend process environment before startup. Use a unique password with at least 12 characters; do not commit it:
 

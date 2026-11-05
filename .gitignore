@@ -4,6 +4,8 @@
 node_modules/
 dist/
 target/
+var/uploads/
+backend/var/uploads/
 .idea/
 .vscode/
 *.log
