@@ -2,12 +2,16 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HomePage from './pages/HomePage.vue'
 import LoginPage from './pages/LoginPage.vue'
 import WorkspacePage from './pages/WorkspacePage.vue'
+import DirectoryPage from './pages/DirectoryPage.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: HomePage },
     { path: '/login', component: LoginPage },
+    { path: '/courses', component: DirectoryPage, meta: { directory: 'courses' } },
+    { path: '/competitions', component: DirectoryPage, meta: { directory: 'competitions' } },
+    { path: '/tools', component: DirectoryPage, meta: { directory: 'tools' } },
     { path: '/student', component: WorkspacePage, meta: { role: 'student' } },
     { path: '/teacher', component: WorkspacePage, meta: { role: 'teacher' } },
     { path: '/admin', component: WorkspacePage, meta: { role: 'admin' } },

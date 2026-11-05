@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.Authentication;
+import org.mathhub.auth.MathHubUserPrincipal;
 
 @RestController
 @RequestMapping("/api/v1/courses")
@@ -16,6 +19,11 @@ public class CourseController {
 
     public CourseController(CourseService courseService) {
         this.courseService = courseService;
+    }
+
+    @GetMapping
+    public java.util.List<CourseService.CourseView> listCourses(Authentication authentication) {
+        return courseService.listCourses((MathHubUserPrincipal) authentication.getPrincipal());
     }
 
     @GetMapping("/{courseId}")

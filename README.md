@@ -4,7 +4,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 2: identity and authorization. The product skeleton and portal home are in place; this phase adds Spring Security session authentication, role-aware routes, account provisioning, and course-level access checks. AI integration remains a later phase.
+Phase 3: portal and catalogs. Phase 2 added Spring Security session authentication, role-aware routes, account provisioning, and course-level access checks. This phase adds read-only course, competition, and research-tool directories backed by the existing schema and seed data. AI integration remains a later phase.
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected.
 

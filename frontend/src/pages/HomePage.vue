@@ -91,7 +91,7 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
         <span>MathHub</span>
       </a>
       <nav class="main-nav" aria-label="主导航">
-        <a href="#courses">课程</a><a href="#competitions">竞赛</a><a href="#tools">工具</a><a href="#knowledge">知识图谱</a>
+        <RouterLink to="/courses">课程</RouterLink><RouterLink to="/competitions">竞赛</RouterLink><RouterLink to="/tools">工具</RouterLink><a href="#knowledge">知识图谱</a>
       </nav>
       <div class="header-actions"><a class="assistant-link" href="#assistant"><span>✳</span> AI 助手</a><RouterLink class="login-button" to="/login">登录</RouterLink></div>
     </header>
@@ -133,11 +133,11 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
       </section>
 
       <section id="courses" class="section course-section">
-        <div class="section-heading"><div><div class="section-kicker">LEARN BY DOING</div><h2>从课程开始，逐步建立模型直觉</h2><p>以下为首页课程卡片样例，课程与资源数据将在后续接入。</p></div></div>
+        <div class="section-heading"><div><div class="section-kicker">LEARN BY DOING</div><h2>从课程开始，逐步建立模型直觉</h2><p>以下为首页课程卡片样例，账号登录后可查看可访问课程目录。</p></div><RouterLink class="text-link" to="/courses">打开课程目录 ↗</RouterLink></div>
         <div v-if="visibleCourses.length" class="course-grid"><article v-for="course in visibleCourses" :key="course.title" class="course-card"><div class="course-art" :class="course.color"><div class="course-glyph">{{ course.icon }}</div><span class="course-orbit"></span></div><div class="course-info"><span class="course-label">课程样例</span><h3>{{ course.title }}</h3><p>{{ course.detail }}</p><div class="course-meta">{{ course.meta }}</div></div></article></div><div v-else class="search-empty">没有匹配的课程。</div>
       </section>
 
-      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>赛事卡片为首页样例，正式赛事与赛题资源将在后续接入。</p></div></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
+      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>首页赛事卡片为简介，目录页展示来自后端的已发布赛事。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
 
       <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>关系示意展示课程概念、建模方法与工具之间的连接；正式图谱尚未接入业务数据。</p></div><span class="preview-label">关系示意 · 样例</span></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
 
