@@ -77,6 +77,10 @@ flowchart LR
 问答：POST /chat/sessions、GET /chat/sessions/{id}、POST /chat/sessions/{id}/messages（可选 SSE）；POST /chat/messages/{id}/feedback。
 AI 内部：POST /internal/ingest、POST /internal/retrieve、POST /internal/generate、GET /internal/health。服务间密钥或 mTLS；不得暴露公网。
 
+浏览器业务 API 使用服务端 HTTP Session 与 HttpOnly 会话 Cookie；登录状态保存在 Spring Security `SecurityContextRepository` 中。所有写请求保留 CSRF 校验，前端先读取 `GET /auth/csrf` 并在 `X-XSRF-TOKEN` 请求头回传。开发环境由 Vite 将 `/api` 代理到 Spring Boot，生产环境由同源反向代理转发，避免开放宽泛 CORS。`POST /auth/refresh` 刷新当前会话有效期；`POST /auth/logout` 由服务端注销会话。
+
+新环境通过 `AUTH_BOOTSTRAP_ADMIN_ENABLED=true`、`AUTH_BOOTSTRAP_ADMIN_USERNAME` 和 `AUTH_BOOTSTRAP_ADMIN_PASSWORD` 一次性创建首个管理员；密码只从环境变量读取并用 Spring Security PasswordEncoder 哈希后入库。引导逻辑仅在用户名不存在时创建账号，不覆盖既有账户。角色以 `roles` / `user_roles` 为准；课程读取要求管理员、课程所有者或课程成员，课程管理要求管理员或有教师权限的课程所有者/成员。禁用账户及角色变更在后续请求中重新从数据库加载。
+
 统一错误结构：`{code,message,traceId,details}`；分页采用 `page,size,sort`，列表返回 `items,total,page,size`。写接口支持参数校验、幂等策略和审计。文件下载使用短时授权 URL 或经授权流式代理。
 
 ## 6. RAG 与知识库流程

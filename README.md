@@ -4,9 +4,9 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 1: product skeleton and portal home. The portal uses Vue 3, TypeScript and Vite. The business API skeleton uses Spring Boot and exposes `GET /api/v1/health`. AI integration is intentionally a later phase.
+Phase 2: identity and authorization. The product skeleton and portal home are in place; this phase adds Spring Security session authentication, role-aware routes, account provisioning, and course-level access checks. AI integration remains a later phase.
 
-The portal design tokens and motion rules live in `frontend/src/design-system/`; the first home-page pass uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected. Authentication and the AI workspace remain planned features in this phase.
+The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected.
 
 ## Local development
 
@@ -34,6 +34,17 @@ mvn spring-boot:run
 ```
 
 The API listens on `http://localhost:8080`; its health endpoint is `/api/v1/health`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD` when connecting to MySQL. The initial migration is for a fresh development database; back up and review any existing database before applying migrations to it.
+
+For a fresh development database, set one-time administrator bootstrap values in the backend process environment before startup. Use a unique password with at least 12 characters; do not commit it:
+
+```powershell
+$env:AUTH_BOOTSTRAP_ADMIN_ENABLED = 'true'
+$env:AUTH_BOOTSTRAP_ADMIN_USERNAME = 'admin'
+$env:AUTH_BOOTSTRAP_ADMIN_PASSWORD = '<choose-a-unique-password>'
+mvn spring-boot:run
+```
+
+The bootstrap only creates the account when that username does not already exist. The browser API uses an HTTP-only session cookie and CSRF token; Vite proxies `/api` to port 8080 during development.
 
 ## Reuse research
 

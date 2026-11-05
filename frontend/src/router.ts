@@ -1,0 +1,30 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import HomePage from './pages/HomePage.vue'
+import LoginPage from './pages/LoginPage.vue'
+import WorkspacePage from './pages/WorkspacePage.vue'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', component: HomePage },
+    { path: '/login', component: LoginPage },
+    { path: '/student', component: WorkspacePage, meta: { role: 'student' } },
+    { path: '/teacher', component: WorkspacePage, meta: { role: 'teacher' } },
+    { path: '/admin', component: WorkspacePage, meta: { role: 'admin' } },
+    { path: '/forbidden', component: () => import('./pages/ForbiddenPage.vue') },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+})
+
+router.beforeEach(async (to) => {
+  const requiredRole = to.meta.role as string | undefined
+  if (!requiredRole) return true
+  try {
+    const response = await fetch('/api/v1/me', { credentials: 'include' })
+    if (!response.ok) return { path: '/login', query: { redirect: to.fullPath } }
+    const user = await response.json() as { roles?: string[] }
+    return user.roles?.includes(requiredRole) || user.roles?.includes('admin') ? true : '/forbidden'
+  } catch {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+})

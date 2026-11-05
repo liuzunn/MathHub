@@ -1,0 +1,59 @@
+package org.mathhub.api;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestControllerAdvice
+public class ApiExceptionHandler {
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> invalidRequest(MethodArgumentNotValidException exception) {
+        Map<String, String> details = exception.getBindingResult().getFieldErrors().stream()
+                .collect(Collectors.toMap(
+                        error -> error.getField(),
+                        error -> error.getDefaultMessage() == null ? "Invalid value" : error.getDefaultMessage(),
+                        (first, ignored) -> first));
+        return error(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "请检查提交内容。", details);
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<ApiErrorResponse> duplicateKey() {
+        return error(HttpStatus.CONFLICT, "DUPLICATE_VALUE", "用户名或邮箱已被使用。", null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> invalidRelation() {
+        return error(HttpStatus.CONFLICT, "RELATION_CONFLICT", "关联数据不存在或违反唯一性约束。", null);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiErrorResponse> responseStatus(ResponseStatusException exception) {
+        HttpStatus status = HttpStatus.valueOf(exception.getStatusCode().value());
+        return error(status, "REQUEST_FAILED", exception.getReason() == null ? "请求未完成。" : exception.getReason(), null);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> accessDenied() {
+        return error(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "当前账号无权访问此资源。", null);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> unexpected(HttpServletRequest request) {
+        return error(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "服务暂时无法完成请求。", null);
+    }
+
+    private ResponseEntity<ApiErrorResponse> error(HttpStatus status, String code, String message, Object details) {
+        return ResponseEntity.status(status)
+                .body(new ApiErrorResponse(code, message, UUID.randomUUID().toString(), details));
+    }
+}
