@@ -34,6 +34,7 @@ public class ResourceService {
         if (!List.of("course", "public").contains(visibility)) throw new ResponseStatusException(BAD_REQUEST, "可见范围无效。");
         String extension = extension(file.getOriginalFilename());
         String mime = switch (extension) { case "pdf" -> "application/pdf"; case "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"; case "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"; default -> throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE, "仅支持 PDF、PPTX 与 DOCX 文件。"); };
+        validateSignature(file, extension);
         String key;
         try { key = storage.store(file, extension); }
         catch (IOException e) { throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "文件保存失败。"); }
@@ -76,6 +77,25 @@ public class ResourceService {
     }
     private void audit(long actor,String action,long id) { jdbc.update("INSERT INTO audit_logs(actor_id,action,target_type,target_id,trace_id) VALUES(?,?,'resource',?,?)",actor,action,id,UUID.randomUUID().toString()); }
     private String extension(String name) { if (name==null || !name.contains(".")) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE,"文件类型不支持。"); return name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT); }
+    private void validateSignature(MultipartFile file, String extension) {
+        try (var input=file.getInputStream()) {
+            if (extension.equals("pdf")) {
+                byte[] header=input.readNBytes(5);
+                if (!java.util.Arrays.equals(header, "%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII))) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE,"文件内容与 PDF 扩展名不匹配。");
+                return;
+            }
+            boolean types=false,main=false;
+            try (var zip=new java.util.zip.ZipInputStream(input)) {
+                java.util.zip.ZipEntry entry;
+                while ((entry=zip.getNextEntry())!=null) {
+                    if (entry.getName().equals("[Content_Types].xml")) types=true;
+                    if (extension.equals("docx") && entry.getName().equals("word/document.xml")) main=true;
+                    if (extension.equals("pptx") && entry.getName().equals("ppt/presentation.xml")) main=true;
+                }
+            }
+            if (!types || !main) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE,"文件内容与 Office 文档扩展名不匹配。");
+        } catch (IOException e) { throw new ResponseStatusException(BAD_REQUEST,"无法读取上传文件。"); }
+    }
     private String sha256(Path path) throws IOException { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(path))); } catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);} }
     private ResourceView map(java.sql.ResultSet r) throws java.sql.SQLException { return new ResourceView(r.getLong("id"),r.getLong("course_id"),r.getLong("uploader_id"),r.getString("title"),r.getString("resource_type"),r.getString("mime_type"),r.getLong("size_bytes"),r.getString("visibility"),r.getString("status"),r.getString("checksum"),r.getTimestamp("created_at").toInstant().toString()); }
     public record ResourceView(long id,long courseId,long uploaderId,String title,String resourceType,String mimeType,long sizeBytes,String visibility,String status,String checksum,String createdAt) {}
