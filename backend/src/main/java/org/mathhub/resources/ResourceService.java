@@ -7,6 +7,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
+import java.util.Map;
+import java.util.ArrayList;
+import org.mathhub.ai.AiInternalClient;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -21,9 +24,10 @@ import static org.springframework.http.HttpStatus.*;
 public class ResourceService {
     private final JdbcTemplate jdbc;
     private final LocalFileStorage storage;
+    private final AiInternalClient ai;
     private final long maxBytes;
-    public ResourceService(JdbcTemplate jdbc, LocalFileStorage storage, @Value("${mathhub.storage.max-file-bytes:52428800}") long maxBytes) {
-        this.jdbc = jdbc; this.storage = storage; this.maxBytes = maxBytes;
+    public ResourceService(JdbcTemplate jdbc, LocalFileStorage storage, AiInternalClient ai, @Value("${mathhub.storage.max-file-bytes:52428800}") long maxBytes) {
+        this.jdbc = jdbc; this.storage = storage; this.ai=ai; this.maxBytes = maxBytes;
     }
 
     @Transactional
@@ -67,8 +71,35 @@ public class ResourceService {
         try { return storage.resolve(jdbc.queryForObject("SELECT storage_key FROM resources WHERE id=?", String.class, id)); }
         catch (IOException e) { throw new ResponseStatusException(NOT_FOUND, "文件不存在。"); }
     }
-    @Transactional public ResourceView publish(long id, MathHubUserPrincipal user) { return change(id,"published","resource.published",user); }
-    @Transactional public ResourceView withdraw(long id, MathHubUserPrincipal user) { return change(id,"withdrawn","resource.withdrawn",user); }
+    @Transactional public ResourceView publish(long id, MathHubUserPrincipal user) {
+        ResourceView resource=get(id);
+        if (!List.of("ready","withdrawn").contains(resource.status())) throw new ResponseStatusException(CONFLICT,"当前状态不能发布。");
+        try {
+            Path path=file(id);
+            Map<?,?> parsed=ai.parse(id,path,path.getFileName().toString());
+            Object value=parsed.get("chunks");
+            if (!(value instanceof List<?> chunks) || chunks.isEmpty()) throw new ResponseStatusException(CONFLICT,"文档未提取到可检索文本。");
+            ai.index(chunks);
+            jdbc.update("DELETE FROM resource_chunks WHERE resource_id=?",id);
+            for(int i=0;i<chunks.size();i++) {
+                if (!(chunks.get(i) instanceof Map<?,?> chunk)) continue;
+                jdbc.update("INSERT INTO resource_chunks(resource_id,chunk_no,text_content,locator_type,locator_value,content_hash) VALUES(?,?,?,?,?,?)",
+                        id,i,String.valueOf(chunk.get("text")),String.valueOf(chunk.get("locator_type")),String.valueOf(chunk.get("locator_value")),String.valueOf(chunk.get("content_hash")));
+            }
+            jdbc.update("INSERT INTO ingestion_jobs(resource_id,status,attempts,started_at,finished_at) VALUES(?,'succeeded',1,UTC_TIMESTAMP(),UTC_TIMESTAMP())",id);
+            jdbc.update("UPDATE resources SET status='published' WHERE id=?",id);
+            audit(user.getId(),"resource.published",id);
+            return get(id);
+        } catch(IOException e) { throw new ResponseStatusException(INTERNAL_SERVER_ERROR,"读取资源文件失败。"); }
+    }
+    @Transactional public ResourceView withdraw(long id, MathHubUserPrincipal user) {
+        ResourceView resource=get(id);
+        if (!"published".equals(resource.status())) throw new ResponseStatusException(CONFLICT,"只有已发布资源可以撤回。");
+        ai.deleteResource(id);
+        jdbc.update("UPDATE resources SET status='withdrawn' WHERE id=?",id);
+        audit(user.getId(),"resource.withdrawn",id);
+        return get(id);
+    }
     private ResourceView change(long id,String status,String action,MathHubUserPrincipal user) {
         ResourceView r=get(id);
         if ("published".equals(status) && !List.of("ready","withdrawn").contains(r.status())) throw new ResponseStatusException(CONFLICT,"当前状态不能发布。");

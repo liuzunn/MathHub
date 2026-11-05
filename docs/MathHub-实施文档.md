@@ -162,7 +162,7 @@ HTTPS；密码使用 BCrypt/Argon2；JWT 短时访问令牌配合安全刷新策
   3. **门户与目录**：首页、课程/竞赛/工具只读页面；使用种子数据和真实响应结构。已发布竞赛与工具可公开读取，课程目录仅返回当前账号拥有或加入的课程。
   4. **资源管理**：上传、元数据、状态机、下载授权、教师页面、审计；先不接 AI。当前本地存储仅作为开发方案，发布代表教师确认资源可用；内容解析与索引后续实现。
   5. **AI 服务**：FastAPI 解析器适配、chunk locator、嵌入、FAISS/Chroma 与 Ollama；用小型样本文档验证引用映射。当前选用 pypdf/python-docx/python-pptx 保留页/段/幻灯片 locator，Chroma 持久化向量，Ollama 提供 embedding；AI 服务只接受内部服务密钥，资源授权仍由 Spring 决定。
-6. **问答闭环**：Spring 授权后调用 AI，展示引用、会话、反馈、拒答；验证跨课程隔离。
+6. **问答闭环**：Spring 授权后调用 AI，展示引用、会话、反馈、拒答；验证跨课程隔离。资源发布后由 Spring 调内部服务解析/索引；每次检索只传当前用户可访问的已发布资源 ID；回答引用关联到 MySQL `resource_chunks` 和 `message_citations`。
 7. **知识图谱**：关系表 CRUD、查询 API、Cytoscape 页面与资源关联。
 8. **部署与收尾**：Docker Compose、反向代理、备份恢复、日志脱敏、性能和验收清单。
 

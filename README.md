@@ -4,7 +4,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 5: AI document service. Phase 2 added identity and course authorization, phase 3 added read-only catalogs, and phase 4 added teacher course/resource management. This phase adds an internal FastAPI parser with source locators, chunking, Ollama embeddings, and Chroma indexing/retrieval; chat generation remains a later phase.
+Phase 6: authorized Q&A workflow. Phases 2–5 provide identity and course authorization, read-only catalogs, resource management, and an internal FastAPI parser/index. This phase adds publish-time indexing, per-user allowed-resource filtering, grounded Ollama responses, persisted citations, chat history, and feedback.
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected.
 
@@ -37,7 +37,7 @@ The API listens on `http://localhost:8080`; its health endpoint is `/api/v1/heal
 
 Teacher accounts can create courses from the teacher workspace, then upload PDF/PPTX/DOCX resources (up to 50 MB by default). Files are stored under `backend/var/uploads` when the API runs from `backend`; configure `UPLOAD_STORAGE_PATH` and `UPLOAD_MAX_FILE_BYTES` to change this. The local upload directory is ignored by Git.
 
-The internal AI service can be started with `docker compose up -d --build ai-service` after setting a long random `AI_INTERNAL_KEY`, installing Ollama on the host, and pulling the model configured by `OLLAMA_EMBED_MODEL` (default `nomic-embed-text`). The AI container is not published to the host; internal endpoints require `X-MathHub-Internal-Key`. It parses files into page/paragraph/table-row/slide-located chunks and supports Ollama embeddings with a persistent Chroma index. Spring authorization integration and chat generation are later work. See [AI service instructions](ai-service/README.md) and dependency license sources in `ai-service/THIRD_PARTY_NOTICES.md`.
+The internal AI service can be started with `docker compose up -d --build ai-service` after setting a long random `AI_INTERNAL_KEY`, installing Ollama on the host, and pulling the models configured by `OLLAMA_EMBED_MODEL` (default `nomic-embed-text`) and `OLLAMA_CHAT_MODEL` (default `qwen2.5:7b`). Set the same `AI_INTERNAL_KEY` and `AI_SERVICE_URL=http://localhost:8000` in the Spring Boot process environment; Spring does not load `.env` automatically. The AI container is bound to host loopback only; internal endpoints require `X-MathHub-Internal-Key`. See [AI service instructions](ai-service/README.md) and dependency license sources in `ai-service/THIRD_PARTY_NOTICES.md`.
 
 The AI container uses Python 3.12. To run parser locator tests locally, create a Python virtual environment in `ai-service`, install `requirements-parser.txt`, then run `python -m unittest discover -s tests` from that directory. OCR for scanned PDFs and speaker-note extraction are not included.
 

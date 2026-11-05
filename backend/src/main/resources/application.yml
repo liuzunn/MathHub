@@ -27,6 +27,9 @@ management:
       exposure:
         include: health,info
 mathhub:
+  ai:
+    base-url: ${AI_SERVICE_URL:http://localhost:8000}
+    internal-key: ${AI_INTERNAL_KEY:}
   storage:
     local-path: ${UPLOAD_STORAGE_PATH:./var/uploads}
     max-file-bytes: ${UPLOAD_MAX_FILE_BYTES:52428800}
