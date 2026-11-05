@@ -6,6 +6,11 @@ dist/
 target/
 var/uploads/
 backend/var/uploads/
+ai-service/.venv/
+ai-service/.venv38/
+ai-service/__pycache__/
+ai-service/**/__pycache__/
+ai-service/var/
 .idea/
 .vscode/
 *.log

@@ -2,7 +2,7 @@
 
 ## Product and architecture
 - Follow `docs/MathHub-实施文档.md` and the existing database schema as the source of truth.
-- Deliver one documented phase at a time. Current phase: portal and read-only catalogs; keep AI features out of this phase.
+- Deliver one documented phase at a time. Current phase: AI document service; do not add chat generation before the later Q&A phase.
 - Keep the frontend on Vue 3 + TypeScript unless an environment constraint requires otherwise. Business APIs will use Spring Boot + MySQL; keep service boundaries explicit.
 - Do not add a technology or dependency without a concrete need. Prefer small, maintained open-source components and review their license and fit before reuse.
 

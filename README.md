@@ -4,7 +4,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 4: resource management. Phase 2 added Spring Security session authentication and course-level access checks; phase 3 added read-only catalogs and seed data. This phase adds teacher course creation, local file upload, metadata, publish/withdraw, authorized downloads, and audit records. AI parsing and indexing remain later work.
+Phase 5: AI document service. Phase 2 added identity and course authorization, phase 3 added read-only catalogs, and phase 4 added teacher course/resource management. This phase adds an internal FastAPI parser with source locators, chunking, Ollama embeddings, and Chroma indexing/retrieval; chat generation remains a later phase.
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected.
 
@@ -35,7 +35,11 @@ mvn spring-boot:run
 
 The API listens on `http://localhost:8080`; its health endpoint is `/api/v1/health`. Configure `DATABASE_URL`, `DATABASE_USERNAME`, and `DATABASE_PASSWORD` when connecting to MySQL. The initial migration is for a fresh development database; back up and review any existing database before applying migrations to it.
 
-Teacher accounts can create courses from the teacher workspace, then upload PDF/PPTX/DOCX resources (up to 50 MB by default). Files are stored under `backend/var/uploads` when the API runs from `backend`; configure `UPLOAD_STORAGE_PATH` and `UPLOAD_MAX_FILE_BYTES` to change this. The local upload directory is ignored by Git. Publishing marks the stored resource as available; document parsing/indexing is not part of this phase.
+Teacher accounts can create courses from the teacher workspace, then upload PDF/PPTX/DOCX resources (up to 50 MB by default). Files are stored under `backend/var/uploads` when the API runs from `backend`; configure `UPLOAD_STORAGE_PATH` and `UPLOAD_MAX_FILE_BYTES` to change this. The local upload directory is ignored by Git.
+
+The internal AI service can be started with `docker compose up -d --build ai-service` after setting a long random `AI_INTERNAL_KEY`, installing Ollama on the host, and pulling the model configured by `OLLAMA_EMBED_MODEL` (default `nomic-embed-text`). The AI container is not published to the host; internal endpoints require `X-MathHub-Internal-Key`. It parses files into page/paragraph/table-row/slide-located chunks and supports Ollama embeddings with a persistent Chroma index. Spring authorization integration and chat generation are later work. See [AI service instructions](ai-service/README.md) and dependency license sources in `ai-service/THIRD_PARTY_NOTICES.md`.
+
+The AI container uses Python 3.12. To run parser locator tests locally, create a Python virtual environment in `ai-service`, install `requirements-parser.txt`, then run `python -m unittest discover -s tests` from that directory. OCR for scanned PDFs and speaker-note extraction are not included.
 
 For a fresh development database, set one-time administrator bootstrap values in the backend process environment before startup. Use a unique password with at least 12 characters; do not commit it:
 
@@ -54,3 +58,7 @@ The bootstrap only creates the account when that username does not already exist
 - [upupmake/general-rag-system](https://github.com/upupmake/general-rag-system): an Apache-2.0 Vue/Spring/FastAPI RAG project with documented service boundaries; useful in the later AI phase.
 - [sohaggain/pdf-rag-knowledge-assistant](https://github.com/sohaggain/pdf-rag-knowledge-assistant): useful page-level citation model for the later document ingestion phase.
 - [obra/superpowers](https://github.com/obra/superpowers): development workflow skills covering design exploration, implementation discipline and verification. This repository adopts the small-step, acceptance-criteria-first workflow in `AGENTS.md` rather than copying third-party agent instructions wholesale.
+- [py-pdf/pypdf](https://github.com/py-pdf/pypdf): BSD-3-Clause PDF parsing, with one-based page locators.
+- [python-openxml/python-docx](https://github.com/python-openxml/python-docx): MIT DOCX paragraph extraction.
+- [scanny/python-pptx](https://github.com/scanny/python-pptx): MIT slide text extraction.
+- [chroma-core/chroma](https://github.com/chroma-core/chroma): Apache-2.0 persistent vector collection selected for this single-machine stage.
