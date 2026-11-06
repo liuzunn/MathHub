@@ -90,11 +90,35 @@ const visibleCourses = computed(() => courses.filter((course) =>
   `${course.title} ${course.detail}`.toLowerCase().includes(query.value.trim().toLowerCase()),
 ))
 
-const competitions = [
-  { name: '全国大学生数学建模竞赛', label: '赛事样例', description: '面向高校学生的年度数学建模赛事', icon: '🏆' },
-  { name: '美国大学生数学建模竞赛', label: '赛事样例', description: '培养跨学科问题分析与英文写作能力', icon: '🌐' },
-]
-const visibleCompetitions = computed(() => competitions.filter((item) =>
+type CompetitionCard = { name: string; label: string; description: string; icon: string; url?: string }
+const competitions = ref<CompetitionCard[]>([
+  { name: '全国大学生数学建模竞赛', label: '中国工业与应用数学学会', description: '面向高校学生的年度数学建模赛事', icon: '🏆', url: 'https://www.mcm.edu.cn/' },
+  { name: '美国大学生数学建模竞赛', label: 'COMAP', description: '培养跨学科问题分析与英文写作能力', icon: '🌐', url: 'https://www.comap.com/contests/mcm-icm' },
+])
+onMounted(async () => {
+  try {
+    const response = await fetch('/api/v1/competitions')
+    if (!response.ok) return
+    const items = await response.json() as Array<{ slug: string; name: string; organizer?: string; summary?: string; officialUrl?: string }>
+    if (!items.length) return
+    const priority = ['cmcm', 'mcm-icm', 'mathorcup', 'dbss-mcm', 'apmcm', 'tzmcm', 'wuyi-mcm', 'huawei-mcm', 'huashu-mcm', 'shenzhen-mcm']
+    const ordered = [...items].sort((left, right) => {
+      const leftIndex = priority.indexOf(left.slug)
+      const rightIndex = priority.indexOf(right.slug)
+      return (leftIndex < 0 ? priority.length : leftIndex) - (rightIndex < 0 ? priority.length : rightIndex)
+    })
+    competitions.value = ordered.slice(0, 8).map((item) => ({
+      name: item.name,
+      label: item.organizer || '赛事',
+      description: item.summary || '',
+      icon: '🏆',
+      url: item.officialUrl || undefined,
+    }))
+  } catch {
+    // keep the static fallback cards when the API is unavailable
+  }
+})
+const visibleCompetitions = computed(() => competitions.value.filter((item) =>
   `${item.name} ${item.label} ${item.description}`.toLowerCase().includes(query.value.trim().toLowerCase()),
 ))
 </script>
@@ -153,7 +177,7 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
         <div v-if="visibleCourses.length" class="course-grid"><article v-for="course in visibleCourses" :key="course.title" class="course-card"><div class="course-art" :class="course.color"><div class="course-glyph">{{ course.icon }}</div><span class="course-orbit"></span></div><div class="course-info"><span class="course-label">课程样例</span><h3>{{ course.title }}</h3><p>{{ course.detail }}</p><div class="course-meta">{{ course.meta }}</div></div></article></div><div v-else class="search-empty">没有匹配的课程。</div>
       </section>
 
-      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>首页赛事卡片为简介，目录页展示来自后端的已发布赛事。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
+      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>以下为平台已发布的赛事，完整名单与官网链接见竞赛中心。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p><a v-if="item.url" class="competition-link" :href="item.url" target="_blank" rel="noopener noreferrer">访问官网 ↗</a></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
 
       <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>图谱页已接入课程知识节点与关系，可按课程查看真实数据；此处为结构示意。</p></div><div class="tool-heading-actions"><RouterLink class="text-link" to="/graph">打开知识图谱 ↗</RouterLink><span class="preview-label">关系示意 · 样例</span></div></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
 
