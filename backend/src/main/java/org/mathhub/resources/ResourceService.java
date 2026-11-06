@@ -4,11 +4,12 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
-import java.util.ArrayList;
 import org.mathhub.ai.AiInternalClient;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +23,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class ResourceService {
+    private static final List<String> PUBLISHABLE_STATUSES = List.of("ready", "withdrawn", "failed");
     private final JdbcTemplate jdbc;
     private final LocalFileStorage storage;
     private final AiInternalClient ai;
@@ -71,40 +73,104 @@ public class ResourceService {
         try { return storage.resolve(jdbc.queryForObject("SELECT storage_key FROM resources WHERE id=?", String.class, id)); }
         catch (IOException e) { throw new ResponseStatusException(NOT_FOUND, "文件不存在。"); }
     }
-    @Transactional public ResourceView publish(long id, MathHubUserPrincipal user) {
-        ResourceView resource=get(id);
-        if (!List.of("ready","withdrawn").contains(resource.status())) throw new ResponseStatusException(CONFLICT,"当前状态不能发布。");
-        try {
-            Path path=file(id);
-            Map<?,?> parsed=ai.parse(id,path,path.getFileName().toString());
-            Object value=parsed.get("chunks");
-            if (!(value instanceof List<?> chunks) || chunks.isEmpty()) throw new ResponseStatusException(CONFLICT,"文档未提取到可检索文本。");
-            ai.index(chunks);
-            jdbc.update("DELETE FROM resource_chunks WHERE resource_id=?",id);
-            for(int i=0;i<chunks.size();i++) {
-                if (!(chunks.get(i) instanceof Map<?,?> chunk)) continue;
-                jdbc.update("INSERT INTO resource_chunks(resource_id,chunk_no,text_content,locator_type,locator_value,content_hash) VALUES(?,?,?,?,?,?)",
-                        id,i,String.valueOf(chunk.get("text")),String.valueOf(chunk.get("locator_type")),String.valueOf(chunk.get("locator_value")),String.valueOf(chunk.get("content_hash")));
-            }
-            jdbc.update("INSERT INTO ingestion_jobs(resource_id,status,attempts,started_at,finished_at) VALUES(?,'succeeded',1,UTC_TIMESTAMP(),UTC_TIMESTAMP())",id);
-            jdbc.update("UPDATE resources SET status='published' WHERE id=?",id);
-            audit(user.getId(),"resource.published",id);
-            return get(id);
-        } catch(IOException e) { throw new ResponseStatusException(INTERNAL_SERVER_ERROR,"读取资源文件失败。"); }
+
+    /**
+     * Publishes a resource: parse -> index -> persist chunks. Any failure marks the resource and the
+     * ingestion job as failed instead of leaving a broken resource in the ready state.
+     */
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public ResourceView publish(long id, MathHubUserPrincipal user) {
+        ResourceView resource = get(id);
+        if (!PUBLISHABLE_STATUSES.contains(resource.status())) throw new ResponseStatusException(CONFLICT, "当前状态不能发布。");
+        return runPublish(resource, user);
     }
-    @Transactional public ResourceView withdraw(long id, MathHubUserPrincipal user) {
-        ResourceView resource=get(id);
-        if (!"published".equals(resource.status())) throw new ResponseStatusException(CONFLICT,"只有已发布资源可以撤回。");
-        ai.deleteResource(id);
-        jdbc.update("UPDATE resources SET status='withdrawn' WHERE id=?",id);
-        audit(user.getId(),"resource.withdrawn",id);
+
+    /**
+     * Retries an ingestion that previously failed. The resource is reset to ready and the same
+     * publish pipeline runs again; a second failure is recorded on the latest ingestion job.
+     */
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public ResourceView retry(long id, MathHubUserPrincipal user) {
+        ResourceView resource = get(id);
+        if (!"failed".equals(resource.status())) throw new ResponseStatusException(CONFLICT, "只有解析失败的资源可以重试。");
+        jdbc.update("UPDATE resources SET status='ready' WHERE id=?", id);
+        audit(user.getId(), "resource.retry", id);
+        return runPublish(resource, user);
+    }
+
+    private ResourceView runPublish(ResourceView resource, MathHubUserPrincipal user) {
+        long id = resource.id();
+        startIngestion(id);
+        Path path;
+        try {
+            path = file(id);
+        } catch (RuntimeException storageFailure) {
+            throw failure(id, "STORAGE_FAILED", "读取资源文件失败，已标记为失败，可稍后重试。", storageFailure);
+        }
+        Map<?, ?> parsed;
+        try {
+            parsed = ai.parse(id, path, path.getFileName().toString());
+        } catch (IOException | RuntimeException parseFailure) {
+            throw failure(id, "PARSE_FAILED", "文档解析失败，已标记为失败，可稍后重试。", parseFailure);
+        }
+        Object value = parsed == null ? null : parsed.get("chunks");
+        if (!(value instanceof List<?> chunks) || chunks.isEmpty()) {
+            markFailed(id, "PARSE_FAILED");
+            throw new ResponseStatusException(CONFLICT, "文档未提取到可检索文本。");
+        }
+        try {
+            ai.index(chunks);
+        } catch (RuntimeException indexFailure) {
+            throw failure(id, "INDEX_FAILED", "文档索引失败，已标记为失败，可稍后重试。", indexFailure);
+        }
+        jdbc.update("DELETE FROM resource_chunks WHERE resource_id=?", id);
+        for (int i = 0; i < chunks.size(); i++) {
+            if (!(chunks.get(i) instanceof Map<?, ?> chunk)) continue;
+            jdbc.update("INSERT INTO resource_chunks(resource_id,chunk_no,text_content,locator_type,locator_value,content_hash) VALUES(?,?,?,?,?,?)",
+                    id, i, String.valueOf(chunk.get("text")), String.valueOf(chunk.get("locator_type")), String.valueOf(chunk.get("locator_value")), String.valueOf(chunk.get("content_hash")));
+        }
+        finishIngestion(id, "succeeded", null);
+        jdbc.update("UPDATE resources SET status='published' WHERE id=?", id);
+        audit(user.getId(), "resource.published", id);
         return get(id);
     }
-    private ResourceView change(long id,String status,String action,MathHubUserPrincipal user) {
-        ResourceView r=get(id);
-        if ("published".equals(status) && !List.of("ready","withdrawn").contains(r.status())) throw new ResponseStatusException(CONFLICT,"当前状态不能发布。");
-        if ("withdrawn".equals(status) && !"published".equals(r.status())) throw new ResponseStatusException(CONFLICT,"只有已发布资源可以撤回。");
-        jdbc.update("UPDATE resources SET status=? WHERE id=?",status,id); audit(user.getId(),action,id); return get(id);
+
+    @Transactional public ResourceView withdraw(long id, MathHubUserPrincipal user) {
+        ResourceView resource = get(id);
+        if (!"published".equals(resource.status())) throw new ResponseStatusException(CONFLICT, "只有已发布资源可以撤回。");
+        ai.deleteResource(id);
+        jdbc.update("UPDATE resources SET status='withdrawn' WHERE id=?", id);
+        audit(user.getId(), "resource.withdrawn", id);
+        return get(id);
+    }
+
+    /** Latest ingestion job for a resource, used by the teacher resource console to explain failures. */
+    public IngestionJobView latestIngestion(long resourceId) {
+        List<IngestionJobView> jobs = jdbc.query("""
+                SELECT resource_id,status,attempts,error_code,started_at,finished_at
+                FROM ingestion_jobs WHERE resource_id=? ORDER BY id DESC LIMIT 1""",
+                (r,n)->new IngestionJobView(r.getLong("resource_id"), r.getString("status"), r.getInt("attempts"),
+                        r.getString("error_code"), timestamp(r,"started_at"), timestamp(r,"finished_at")), resourceId);
+        if (jobs.isEmpty()) throw new ResponseStatusException(NOT_FOUND, "该资源尚未产生解析任务。");
+        return jobs.get(0);
+    }
+
+    private void startIngestion(long resourceId) {
+        int updated = jdbc.update("UPDATE ingestion_jobs SET status='running', attempts=attempts+1, error_code=NULL, started_at=UTC_TIMESTAMP(), finished_at=NULL WHERE resource_id=?", resourceId);
+        if (updated == 0) {
+            jdbc.update("INSERT INTO ingestion_jobs(resource_id,status,attempts,started_at) VALUES(?,'running',1,UTC_TIMESTAMP())", resourceId);
+        }
+    }
+    private void finishIngestion(long resourceId, String status, String errorCode) {
+        jdbc.update("UPDATE ingestion_jobs SET status=?, error_code=?, finished_at=UTC_TIMESTAMP() WHERE resource_id=?", status, errorCode, resourceId);
+    }
+    private void markFailed(long resourceId, String errorCode) {
+        jdbc.update("UPDATE resources SET status='failed' WHERE id=?", resourceId);
+        finishIngestion(resourceId, "failed", errorCode);
+    }
+    private ResponseStatusException failure(long resourceId, String errorCode, String message, Throwable cause) {
+        markFailed(resourceId, errorCode);
+        return new ResponseStatusException(INTERNAL_SERVER_ERROR, message, cause);
     }
     private void audit(long actor,String action,long id) { jdbc.update("INSERT INTO audit_logs(actor_id,action,target_type,target_id,trace_id) VALUES(?,?,'resource',?,?)",actor,action,id,UUID.randomUUID().toString()); }
     private String extension(String name) { if (name==null || !name.contains(".")) throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE,"文件类型不支持。"); return name.substring(name.lastIndexOf('.')+1).toLowerCase(java.util.Locale.ROOT); }
@@ -128,6 +194,11 @@ public class ResourceService {
         } catch (IOException e) { throw new ResponseStatusException(BAD_REQUEST,"无法读取上传文件。"); }
     }
     private String sha256(Path path) throws IOException { try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(java.nio.file.Files.readAllBytes(path))); } catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);} }
+    private String timestamp(java.sql.ResultSet result, String column) throws SQLException {
+        Timestamp value = result.getTimestamp(column);
+        return value == null ? null : value.toInstant().toString();
+    }
     private ResourceView map(java.sql.ResultSet r) throws java.sql.SQLException { return new ResourceView(r.getLong("id"),r.getLong("course_id"),r.getLong("uploader_id"),r.getString("title"),r.getString("resource_type"),r.getString("mime_type"),r.getLong("size_bytes"),r.getString("visibility"),r.getString("status"),r.getString("checksum"),r.getTimestamp("created_at").toInstant().toString()); }
     public record ResourceView(long id,long courseId,long uploaderId,String title,String resourceType,String mimeType,long sizeBytes,String visibility,String status,String checksum,String createdAt) {}
+    public record IngestionJobView(long resourceId,String status,int attempts,String errorCode,String startedAt,String finishedAt) {}
 }

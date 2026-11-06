@@ -1,24 +1,96 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { useRoute, RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
+
 const route = useRoute()
 const items = ref<Array<Record<string, unknown>>>([])
 const error = ref('')
 const busy = ref(false)
-const title = () => ({ courses: '课程目录', competitions: '竞赛目录', tools: '科研工具' }[String(route.meta.directory)] ?? '目录')
+
+const directoryTitles: Record<string, string> = {
+  courses: '课程目录',
+  competitions: '竞赛目录',
+  tools: '科研工具',
+}
+
+function directoryKey() {
+  return String(route.meta.directory)
+}
+function title() {
+  return directoryTitles[directoryKey()] ?? '目录'
+}
+function detailLink(item: Record<string, unknown>) {
+  if (directoryKey() === 'courses') return '/courses/' + String(item.id)
+  return '/' + directoryKey() + '/' + String(item.slug)
+}
 async function load() {
-  busy.value = true; error.value = ''; items.value = []
-  const endpoint = String(route.meta.directory)
+  busy.value = true
+  error.value = ''
+  items.value = []
+  const endpoint = directoryKey()
   try {
-    const response = await fetch(`/api/v1/${endpoint}`, { credentials: 'include' })
+    const response = await fetch('/api/v1/' + endpoint, { credentials: 'include' })
     if (response.status === 401) throw new Error('课程目录需要登录后查看。')
     if (!response.ok) throw new Error('目录暂时无法加载，请稍后重试。')
     items.value = await response.json() as Array<Record<string, unknown>>
-  } catch (e) { error.value = e instanceof Error ? e.message : '目录加载失败。' }
-  finally { busy.value = false }
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : '目录加载失败。'
+  } finally {
+    busy.value = false
+  }
 }
+
 onMounted(load)
 watch(() => route.meta.directory, load)
 </script>
-<template><main class="directory"><RouterLink to="/" class="back">← MathHub 首页</RouterLink><span class="section-kicker">EXPLORE MATHHUB</span><h1>{{ title() }}</h1><p class="intro">目录内容来自平台 API；课程仅显示当前账号可访问的课程。</p><p v-if="busy">正在加载…</p><p v-else-if="error" class="error" role="status">{{ error }} <RouterLink v-if="route.meta.directory==='courses'" to="/login">登录</RouterLink></p><p v-else-if="items.length===0" class="empty">暂无已发布内容。</p><div v-else class="grid"><article v-for="item in items" :key="String(item.slug ?? item.id)" class="item"><span>{{ item.category ?? item.organizer ?? item.code ?? 'MATHHUB' }}</span><h2>{{ item.name ?? item.title }}</h2><p>{{ item.summary ?? item.description ?? '课程简介待补充。' }}</p><a v-if="item.officialUrl" :href="String(item.officialUrl)" target="_blank" rel="noopener noreferrer">访问官方网站 ↗</a></article></div></main></template>
-<style scoped>.directory{max-width:1100px;margin:0 auto;padding:42px 24px;color:#202238}.back{display:block;margin-bottom:48px;color:#6d64c8;text-decoration:none;font-size:13px}.directory h1{font-size:34px;margin:10px 0}.intro,.empty{color:#85889b}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:32px}.item{background:#fff;border:1px solid #ebebf2;border-radius:12px;padding:22px}.item>span{color:#8178ca;font-size:11px}.item h2{font-size:18px}.item p{min-height:44px;color:#85889b;font-size:13px;line-height:1.7}.item a{color:#6d64c8;font-size:12px;text-decoration:none}.error{color:#a74650}</style>
+
+<template>
+  <main class="directory">
+    <RouterLink to="/" class="back">← MathHub 首页</RouterLink>
+    <span class="section-kicker">EXPLORE MATHHUB</span>
+    <h1>{{ title() }}</h1>
+    <p class="intro">目录内容来自平台 API；课程仅显示当前账号可访问的课程。点击任意卡片查看详情。</p>
+
+    <p v-if="busy" class="hint" role="status">正在加载…</p>
+    <p v-else-if="error" class="error" role="status">
+      <span>{{ error }}</span>
+      <button type="button" @click="load">重试</button>
+      <RouterLink v-if="route.meta.directory === 'courses'" to="/login">登录</RouterLink>
+    </p>
+    <p v-else-if="items.length === 0" class="empty">暂无已发布内容。</p>
+    <div v-else class="grid">
+      <RouterLink v-for="item in items" :key="String(item.slug ?? item.id)" class="item" :to="detailLink(item)">
+        <span class="item-meta">{{ item.category ?? item.organizer ?? item.code ?? 'MATHHUB' }}</span>
+        <h2>{{ item.name ?? item.title }}</h2>
+        <p>{{ item.summary ?? item.description ?? '简介待补充。' }}</p>
+        <span class="item-more">查看详情 <span aria-hidden="true">→</span></span>
+      </RouterLink>
+    </div>
+  </main>
+</template>
+
+<style scoped>
+.directory{max-width:1100px;margin:0 auto;padding:42px 24px 72px;color:var(--mh-ink,#202238)}
+.back{display:block;margin-bottom:48px;color:var(--mh-accent,#6d64c8);text-decoration:none;font-size:13px}
+.section-kicker{font-size:11px;letter-spacing:.18em;color:var(--mh-accent-ink,#8f86e8)}
+.directory h1{font-size:clamp(28px,4vw,34px);margin:10px 0}
+.intro{color:var(--mh-muted,#85889b);font-size:13px;line-height:1.7}
+.hint{color:var(--mh-muted,#85889b);font-size:13px}
+.empty{color:var(--mh-muted,#85889b);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:32px}
+.item{display:flex;flex-direction:column;background:var(--mh-surface,#fff);border:1px solid var(--mh-line,#ebebf2);border-radius:var(--mh-radius-md,14px);padding:22px;text-decoration:none;color:inherit;transition:border-color var(--mh-motion-fast,180ms) ease,box-shadow var(--mh-motion-fast,180ms) ease,transform var(--mh-motion-fast,180ms) ease}
+.item:hover,.item:focus-visible{border-color:var(--mh-accent,#6d64c8);box-shadow:var(--mh-shadow-sm,0 10px 30px rgb(26 42 87 / 8%));transform:translateY(-2px);outline:none}
+.item:focus-visible{box-shadow:var(--mh-focus-ring,0 0 0 3px rgb(109 100 200 / 24%))}
+.item-meta{color:var(--mh-accent-ink,#8178ca);font-size:11px;letter-spacing:.06em}
+.item h2{margin:8px 0 0;font-size:18px;color:var(--mh-ink,#202238);word-break:break-word}
+.item p{flex:1;margin:8px 0 16px;min-height:44px;color:var(--mh-muted,#85889b);font-size:13px;line-height:1.7}
+.item-more{color:var(--mh-accent,#6d64c8);font-size:12px}
+.error{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--mh-error-fg,#a74650);font-size:13px}
+.error button{border:0;background:transparent;color:var(--mh-accent,#6d64c8);font-size:13px;cursor:pointer;padding:0}
+.error a{color:var(--mh-accent,#6d64c8);font-size:13px}
+@media(max-width:560px){
+  .directory{padding:28px 16px 56px}
+  .back{margin-bottom:32px}
+  .grid{margin-top:24px;grid-template-columns:1fr}
+}
+</style>

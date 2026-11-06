@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  /* Palette */
   --mh-ink: #17213d;
   --mh-ink-soft: #44516f;
   --mh-muted: #78839e;
@@ -10,13 +11,57 @@
   --mh-violet: #8b72f4;
   --mh-cyan: #70d4e8;
   --mh-line: #e7eaf2;
+  --mh-accent: #6d64c8;
+  --mh-accent-soft: #f1efff;
+  --mh-accent-ink: #5e56bb;
   --mh-glass: rgb(255 255 255 / 10%);
+
+  /* Surfaces */
+  --mh-surface: #ffffff;
+  --mh-surface-sunken: #f8f9fc;
+  --mh-surface-tint: #f3f1ff;
+  --mh-card-bg: #ffffff;
+  --mh-card-border: #ececf3;
+
+  /* Status */
+  --mh-ok-bg: #e8f6ec;
+  --mh-ok-fg: #2f7d4f;
+  --mh-warn-bg: #fdf3e3;
+  --mh-warn-fg: #a8722a;
+  --mh-error-bg: #fbeced;
+  --mh-error-fg: #b33c4a;
+
+  /* Typography */
+  --mh-text-xs: 11px;
+  --mh-text-sm: 12px;
+  --mh-text-md: 13px;
+  --mh-text-lg: 14px;
+  --mh-text-xl: 17px;
+  --mh-text-2xl: 22px;
+  --mh-text-hero: clamp(30px, 4.4vw, 56px);
+  --mh-leading: 1.7;
+
+  /* Shape and spacing */
   --mh-shadow-sm: 0 10px 30px rgb(26 42 87 / 8%);
+  --mh-shadow-md: 0 14px 34px rgb(26 42 87 / 10%);
   --mh-shadow-lg: 0 30px 80px rgb(5 12 35 / 30%);
+  --mh-radius-xs: 8px;
   --mh-radius-sm: 10px;
-  --mh-radius-md: 16px;
-  --mh-radius-lg: 24px;
+  --mh-radius-md: 14px;
+  --mh-radius-lg: 20px;
+  --mh-radius-pill: 999px;
+  --mh-space-1: 4px;
+  --mh-space-2: 8px;
+  --mh-space-3: 12px;
+  --mh-space-4: 16px;
+  --mh-space-5: 20px;
+  --mh-space-6: 24px;
+  --mh-space-7: 32px;
+  --mh-space-8: 40px;
+
+  /* Motion and layout */
   --mh-motion-fast: 180ms;
   --mh-motion: 320ms;
   --mh-content-width: 1280px;
+  --mh-focus-ring: 0 0 0 3px rgb(109 100 200 / 24%);
 }

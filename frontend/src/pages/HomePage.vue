@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { siComsol, siJetbrains, siLatex, siOrigin, siPosit, siPython, siWolframmathematica, siZotero } from 'simple-icons'
 import ToolIcon from '../components/icons/ToolIcon.vue'
+import ContentMark from '../components/ContentMark.vue'
 
 type HomeMe = { displayName: string; roles: string[] }
 const me = ref<HomeMe | null>(null)
@@ -19,6 +20,13 @@ onMounted(async () => {
     me.value = null
   }
 })
+
+function markFor(name: string) {
+  const cleaned = name.replace(/[“”"'（）()·、\s]/g, '')
+  const ascii = cleaned.match(/^[A-Za-z0-9]+/)
+  if (ascii) return ascii[0].slice(0, 2).toUpperCase()
+  return cleaned.slice(0, 2)
+}
 
 const query = ref('')
 const activeCategory = ref('全部')
@@ -81,21 +89,21 @@ function resetHeroPosition(event: PointerEvent) {
   section.style.setProperty('--parallax-y', '0px')
 }
 
-type CourseCard = { title: string; detail: string; meta: string; icon: string; color: string; label: string }
+type CourseCard = { title: string; detail: string; meta: string; mark: string; color: string; label: string }
 const sampleCourses: CourseCard[] = [
-  { title: '数学建模方法与实践', detail: '从问题分析到模型求解，建立完整建模思维。', meta: '示例卡片', icon: '∑', color: 'lavender', label: '课程样例' },
-  { title: '优化模型与算法', detail: '掌握规划模型、启发式算法与求解器使用。', meta: '示例卡片', icon: '⌘', color: 'mint', label: '课程样例' },
-  { title: '数据分析与可视化', detail: '用数据讲清问题，让结果更直观、更可信。', meta: '示例卡片', icon: '⌁', color: 'peach', label: '课程样例' },
+  { title: '数学建模方法与实践', detail: '从问题分析到模型求解，建立完整建模思维。', meta: '示例卡片', mark: '建', color: 'lavender', label: '课程样例' },
+  { title: '优化模型与算法', detail: '掌握规划模型、启发式算法与求解器使用。', meta: '示例卡片', mark: '优', color: 'mint', label: '课程样例' },
+  { title: '数据分析与可视化', detail: '用数据讲清问题，让结果更直观、更可信。', meta: '示例卡片', mark: '数', color: 'peach', label: '课程样例' },
 ]
 const courses = ref<CourseCard[]>(sampleCourses)
 const visibleCourses = computed(() => courses.value.filter((course) =>
   (course.title + ' ' + course.detail).toLowerCase().includes(query.value.trim().toLowerCase()),
 ))
 
-type CompetitionCard = { name: string; label: string; description: string; icon: string; url?: string }
+type CompetitionCard = { name: string; label: string; description: string; mark: string; url?: string }
 const competitions = ref<CompetitionCard[]>([
-  { name: '全国大学生数学建模竞赛', label: '中国工业与应用数学学会', description: '面向高校学生的年度数学建模赛事', icon: '🏆', url: 'https://www.mcm.edu.cn/' },
-  { name: '美国大学生数学建模竞赛', label: 'COMAP', description: '培养跨学科问题分析与英文写作能力', icon: '🌐', url: 'https://www.comap.com/contests/mcm-icm' },
+  { name: '全国大学生数学建模竞赛', label: '中国工业与应用数学学会', description: '面向高校学生的年度数学建模赛事', mark: '全国', url: 'https://www.mcm.edu.cn/' },
+  { name: '美国大学生数学建模竞赛', label: 'COMAP', description: '培养跨学科问题分析与英文写作能力', mark: '美国', url: 'https://www.comap.com/contests/mcm-icm' },
 ])
 onMounted(async () => {
   try {
@@ -108,7 +116,7 @@ onMounted(async () => {
           title: item.title,
           detail: item.description || '课程编码 ' + item.code,
           meta: item.code,
-          icon: ['∑', '⌘', '⌁'][index % 3],
+          mark: item.code.slice(0, 2).toUpperCase(),
           color: palette[index % palette.length],
           label: '我的课程',
         }))
@@ -132,7 +140,7 @@ onMounted(async () => {
       name: item.name,
       label: item.organizer || '赛事',
       description: item.summary || '',
-      icon: '🏆',
+      mark: markFor(item.name),
       url: item.officialUrl || undefined,
     }))
   } catch {
@@ -195,10 +203,10 @@ const visibleCompetitions = computed(() => competitions.value.filter((item) =>
 
       <section id="courses" class="section course-section">
         <div class="section-heading"><div><div class="section-kicker">LEARN BY DOING</div><h2>从课程开始，逐步建立模型直觉</h2><p>以下为当前账号可访问的课程；未登录或暂无课程时展示示例卡片。</p></div><RouterLink class="text-link" to="/courses">打开课程目录 ↗</RouterLink></div>
-        <div v-if="visibleCourses.length" class="course-grid"><article v-for="course in visibleCourses" :key="course.title" class="course-card"><div class="course-art" :class="course.color"><div class="course-glyph">{{ course.icon }}</div><span class="course-orbit"></span></div><div class="course-info"><span class="course-label">{{ course.label }}</span><h3>{{ course.title }}</h3><p>{{ course.detail }}</p><div class="course-meta">{{ course.meta }}</div></div></article></div><div v-else class="search-empty">没有匹配的课程。</div>
+        <div v-if="visibleCourses.length" class="course-grid"><article v-for="course in visibleCourses" :key="course.title" class="course-card"><div class="course-art" :class="course.color"><ContentMark class="course-mark" kind="course" :label="course.mark" /><span class="course-orbit"></span></div><div class="course-info"><span class="course-label">{{ course.label }}</span><h3>{{ course.title }}</h3><p>{{ course.detail }}</p><div class="course-meta">{{ course.meta }}</div></div></article></div><div v-else class="search-empty">没有匹配的课程。</div>
       </section>
 
-      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>以下为平台已发布的赛事，完整名单与官网链接见竞赛中心。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p><a v-if="item.url" class="competition-link" :href="item.url" target="_blank" rel="noopener noreferrer">访问官网 ↗</a></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
+      <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>以下为平台已发布的赛事，完整名单与官网链接见竞赛中心。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><ContentMark class="competition-mark" kind="competition" :label="item.mark" /><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p><a v-if="item.url" class="competition-link" :href="item.url" target="_blank" rel="noopener noreferrer">访问官网 ↗</a></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
 
       <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>图谱页已接入课程知识节点与关系，可按课程查看真实数据；此处为结构示意。</p></div><div class="tool-heading-actions"><RouterLink class="text-link" to="/graph">打开知识图谱 ↗</RouterLink><span class="preview-label">关系示意 · 样例</span></div></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
 

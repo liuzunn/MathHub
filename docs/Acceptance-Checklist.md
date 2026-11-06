@@ -46,7 +46,7 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **18 例通过**（认证 1、课程授权 5、图谱授权 5、图谱服务 7） |
+| 后端单测 | `cd backend; mvn test` | **29 例通过**（认证 1、课程授权 5、图谱授权 5、图谱服务 7、资源失败/重试 6、课程成员 5） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过（62 modules） |
 | 生产镜像 | `docker compose -f docker-compose.prod.yml build` | backend / web / ai-service 全部构建成功 |
@@ -89,6 +89,33 @@
 | 服务状态 | dev 8080 / 8000 / 5173，prod 8081 | 全部 200 ✅ |
 
 > 本次复验重新启动了开发栈与生产栈，并实际调用了 Ollama 完成 embedding 与生成；与第 3/4/5 节的基线数据相互独立。
+
+
+## 8. Phase 9 功能补齐与视觉验收（2026-11-06）
+
+### 8.1 功能补齐
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| 课程详情页 | ✅ | 学生 `membership-student` 登录 → `/courses/4` 列出 2 份已发布资料并可下载；教师/管理员额外看到资源管理、知识管理、图谱入口 |
+| 课程成员分配 | ✅ | 教师课程详情页选择 `membership-student` 加入 → 成员数 1→2，提示“已添加 … 为学生成员。”；候选列表来自 `GET /api/v1/users?role=student` |
+| 资源解析失败与恢复 | ✅ | 停掉 ai-service 后发布 → 500、资源 `failed`、ingestion job `PARSE_FAILED`/attempts=1；页面显示失败徽标与「查看原因」；恢复 ai-service 后点「重试」→ 资源变 `published` |
+| 竞赛详情页 | ✅ | `/competitions/mathorcup` 显示 “MathorCup 数学应用挑战赛（妈妈杯）”、主办方、简介、官网 |
+| 工具详情页 | ✅ | `/tools/python` 显示 Python 名称、类别、简介与官网入口 |
+| 目录页跳转 | ✅ | 课程/竞赛/工具卡片整卡进入对应详情页 |
+| 管理员用户管理 | ✅ | `/admin` 列表 + 创建账号（前次已验，本次保留） |
+| 回归检查 | ✅ | 后端 `mvn test`：**29 例通过**（新增资源失败/重试 6、成员 5）；前端 `npm run build` 通过 |
+
+### 8.2 视觉与响应式
+
+- 首页 hero：≤960px 改为上下布局，≤760px 导航换行，≤480px 收起插画；标题使用 `text-wrap:balance` 避免孤字。
+- 课程/竞赛卡片改用 `ContentMark` 几何标记 + 课程编码缩写，替换 emoji 与符号字形。
+- 设计变量扩充到 `tokens.css`（字号、间距、圆角、状态色、阴影、焦点环）。
+- 截图留存于 `docs/screenshots/`：`home-before-1440`（改造前）、`home-1440`、`home-768`、`home-390`、`course-detail`、`course-members`、`resource-failed`、`resource-retry`、`resource-retry-error`、`competition-detail`、`tool-detail`、`student-dashboard`、`assistant`、`knowledge-graph`、`admin-users`。
+
+### 8.3 同时修复的既有缺陷
+
+- `GET /api/v1/resources/{id}` 曾因 `ResourceAuthorizationService` 的 EXISTS 子查询少一个右括号返回 500（课程详情/资源详情不可用）；已修复并在本次课程详情与失败重试流程中复验通过。
 
 
 ## 附录 A：复现命令

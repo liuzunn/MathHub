@@ -31,6 +31,12 @@ public class ResourceController {
     @PostMapping("/resources/{resourceId}/publish")
     @PreAuthorize("@courseAuthorization.canManageCourse(authentication,@resourceAuthorization.courseId(#p0))")
     public ResourceService.ResourceView publish(@PathVariable long resourceId,Authentication auth){return service.publish(resourceId,(MathHubUserPrincipal)auth.getPrincipal());}
+    @PostMapping("/resources/{resourceId}/retry")
+    @PreAuthorize("@courseAuthorization.canManageCourse(authentication,@resourceAuthorization.courseId(#p0))")
+    public ResourceService.ResourceView retry(@PathVariable long resourceId,Authentication auth){return service.retry(resourceId,(MathHubUserPrincipal)auth.getPrincipal());}
+    @GetMapping("/resources/{resourceId}/ingestion")
+    @PreAuthorize("@courseAuthorization.canManageCourse(authentication,@resourceAuthorization.courseId(#p0))")
+    public ResourceService.IngestionJobView ingestion(@PathVariable long resourceId){return service.latestIngestion(resourceId);}
     @PostMapping("/resources/{resourceId}/withdraw")
     @PreAuthorize("@courseAuthorization.canManageCourse(authentication,@resourceAuthorization.courseId(#p0))")
     public ResourceService.ResourceView withdraw(@PathVariable long resourceId,Authentication auth){return service.withdraw(resourceId,(MathHubUserPrincipal)auth.getPrincipal());}

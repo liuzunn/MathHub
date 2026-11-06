@@ -17,6 +17,6 @@ public class ResourceAuthorizationService {
     }
     public boolean canRead(Authentication auth,long resourceId) {
         if (auth==null || !(auth.getPrincipal() instanceof MathHubUserPrincipal user)) return false;
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM resources r LEFT JOIN course_members cm ON cm.course_id=r.course_id AND cm.user_id=? LEFT JOIN courses c ON c.id=r.course_id WHERE r.id=? AND (r.uploader_id=? OR ?=1 OR (r.status='published' AND (r.visibility='public' OR cm.user_id IS NOT NULL OR c.owner_id=?)))",Boolean.class,user.getId(),resourceId,user.getId(),user.getRoleCodes().contains("admin")?1:0,user.getId()));
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM resources r LEFT JOIN course_members cm ON cm.course_id=r.course_id AND cm.user_id=? LEFT JOIN courses c ON c.id=r.course_id WHERE r.id=? AND (r.uploader_id=? OR ?=1 OR (r.status='published' AND (r.visibility='public' OR cm.user_id IS NOT NULL OR c.owner_id=?))))",Boolean.class,user.getId(),resourceId,user.getId(),user.getRoleCodes().contains("admin")?1:0,user.getId()));
     }
 }
