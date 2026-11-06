@@ -21,6 +21,11 @@ spring:
     password: ${DATABASE_PASSWORD:mathhub-dev-only}
   flyway:
     enabled: true
+  # The internal AI service (uvicorn) rejects HTTP/2 h2c upgrade requests, so keep the
+  # outbound client on HTTP/1.1 instead of the auto-detected JDK HTTP/2 client.
+  http:
+    client:
+      factory: simple
 management:
   endpoints:
     web:

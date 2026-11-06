@@ -1,18 +1,16 @@
 package org.mathhub.ai;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.util.LinkedMultiValueMap;
-import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
-import org.springframework.http.client.MultipartBodyBuilder;
 
 @Component
 public class AiInternalClient {
@@ -23,14 +21,27 @@ public class AiInternalClient {
             @Value("${mathhub.ai.internal-key:}") String key) {
         this.client=builder.baseUrl(baseUrl).build(); this.key=key;
     }
+    /**
+     * Sends the multipart body by hand instead of using MultipartBodyBuilder: that builder drags
+     * Spring's reactive codecs into the request, which are not on the servlet classpath
+     * (java.lang.NoClassDefFoundError: org/reactivestreams/Publisher).
+     */
     public Map<?,?> parse(long resourceId,Path path,String filename) throws IOException {
         byte[] data=Files.readAllBytes(path);
-        MultipartBodyBuilder body=new MultipartBodyBuilder();
-        body.part("file",new ByteArrayResource(data){@Override public String getFilename(){return filename;}})
-                .contentType(MediaType.APPLICATION_OCTET_STREAM);
+        String safeName=filename.replace("\"","").replace("\r","").replace("\n","");
+        String boundary="----MathHub"+UUID.randomUUID().toString().replace("-","");
+        byte[] head=("--"+boundary+"\r\n"
+                +"Content-Disposition: form-data; name=\"file\"; filename=\""+safeName+"\"\r\n"
+                +"Content-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] tail=("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8);
+        byte[] multipart=new byte[head.length+data.length+tail.length];
+        System.arraycopy(head,0,multipart,0,head.length);
+        System.arraycopy(data,0,multipart,head.length,data.length);
+        System.arraycopy(tail,0,multipart,head.length+data.length,tail.length);
+        MediaType contentType=new MediaType(MediaType.MULTIPART_FORM_DATA, Map.of("boundary",boundary));
         return client.post().uri("/internal/parse?resource_id={id}",resourceId)
-                .header("X-MathHub-Internal-Key",key).contentType(MediaType.MULTIPART_FORM_DATA)
-                .body(body.build()).retrieve().body(Map.class);
+                .header("X-MathHub-Internal-Key",key).contentType(contentType)
+                .body(multipart).retrieve().body(Map.class);
     }
     public void index(List<?> chunks) {
         client.post().uri("/internal/index").header("X-MathHub-Internal-Key",key)
