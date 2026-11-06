@@ -350,7 +350,8 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend ai-service
 ### 10.3 AI 提问报错或无检索结果（Ollama 相关）
 
 - 先在宿主确认 Ollama 与模型：`ollama list` 能看到 nomic-embed-text 与 qwen2.5:7b；`curl http://127.0.0.1:11434/api/tags` 有响应。
-- Ollama 默认只监听 127.0.0.1:11434，而容器通过 host.docker.internal 访问，属于非回环连接，会连接被拒绝。需要在启动 Ollama 前设置环境变量 `OLLAMA_HOST=0.0.0.0:11434`，然后重启 Ollama；Windows 防火墙如有提示需允许。这样会让 Ollama 监听所有网卡，校园网环境请配合防火墙限制来源。
+- **提示“ollama 不是内部或外部命令”**：安装器只把 `D:\Develop\Ollama\App` 写进**用户 PATH**，已经打开的终端不会自动刷新。请新开一个 PowerShell 验证 `where ollama` 与 `ollama --version`；仍不行可先直接用完整路径 `D:\Develop\Ollama\App\ollama.exe list`，或重新登录 Windows。本项目在 2026-11-06 复验时 `where ollama` 解析到 `D:\Develop\Ollama\App\ollama.exe`、版本 0.40.14。
+- **容器访问宿主 Ollama**：Windows + Docker Desktop 会把 `host.docker.internal` 转发到宿主回环地址，Ollama 保持默认 `127.0.0.1:11434` 即可被容器访问（本项目已实测：容器内调用 `/internal/retrieve` 返回 200）。只有使用非 Docker Desktop 的 Linux Docker，或转发被禁用时，才需要设置 `OLLAMA_HOST=0.0.0.0:11434` 并重启 Ollama；此时 Ollama 会监听所有网卡，校园网环境请配合防火墙限制来源。
 - 查看 ai-service 日志：`docker compose -f docker-compose.prod.yml logs --tail=200 ai-service`，确认没有模型不存在、连接超时等错误。
 - 更换模型后需要按第 7 节重建索引；只改 OLLAMA_CHAT_MODEL 通常无需重建向量索引。
 

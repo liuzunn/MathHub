@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 # Build stage: compile and package the Spring Boot jar. The Maven cache mount keeps
 # rebuilds fast without bloating the runtime image.
 FROM maven:3.9-eclipse-temurin-21 AS build

@@ -76,4 +76,23 @@ public class AdminUserService {
         UserDetails user = userDetailsService.loadUserByUsername(username);
         return UserResponse.from((MathHubUserPrincipal) user);
     }
+    public List<AdminUserView> list() {
+        java.util.Map<Long, List<String>> rolesByUser = new java.util.HashMap<>();
+        jdbcTemplate.query("SELECT ur.user_id, r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id",
+                result -> {
+                    rolesByUser.computeIfAbsent(result.getLong("user_id"), key -> new java.util.ArrayList<>())
+                            .add(result.getString("code"));
+                });
+        return jdbcTemplate.query("""
+                SELECT id, username, email, display_name, status, created_at
+                FROM users ORDER BY id
+                """, (result, row) -> new AdminUserView(result.getLong("id"), result.getString("username"),
+                result.getString("email"), result.getString("display_name"), result.getString("status"),
+                List.copyOf(rolesByUser.getOrDefault(result.getLong("id"), List.of())),
+                result.getTimestamp("created_at").toInstant().toString()));
+    }
+
+    public record AdminUserView(long id, String username, String email, String displayName, String status,
+            List<String> roles, String createdAt) {
+    }
 }

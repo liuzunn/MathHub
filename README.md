@@ -6,7 +6,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 Phase 8: deployment and wrap-up. Phases 2–7 provide identity and course authorization, read-only catalogs, resource management, an internal FastAPI parser/index, the authorized Q&A workflow, and the course knowledge graph. This phase adds a production-style Docker Compose stack (Nginx reverse proxy, Spring Boot, FastAPI, MySQL, host Ollama), backup/restore tooling, a deployment runbook, and a verified acceptance checklist.
 
-The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course and competition cards are explicitly labeled as examples until real API data is connected; the home-page graph preview is a static illustration, while `/graph` reads live data.
+The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. The home page reads competitions from `/api/v1/competitions` and, for signed-in users, shows their real courses (signed-out visitors see labeled example course cards). The small graph preview on the home page is a static illustration, while `/graph` reads live data; `admin` accounts now have a user-management page at `/admin`.
 
 ## Local development
 

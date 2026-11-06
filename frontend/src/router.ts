@@ -1,12 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomePage from './pages/HomePage.vue'
 import LoginPage from './pages/LoginPage.vue'
-import WorkspacePage from './pages/WorkspacePage.vue'
 import DirectoryPage from './pages/DirectoryPage.vue'
 import ResourceManagerPage from './pages/ResourceManagerPage.vue'
 import AssistantPage from './pages/AssistantPage.vue'
 import StudentDashboardPage from './pages/StudentDashboardPage.vue'
 import TeacherDashboardPage from './pages/TeacherDashboardPage.vue'
+import AdminDashboardPage from './pages/AdminDashboardPage.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -22,7 +22,7 @@ export const router = createRouter({
     { path: '/teacher/resources', component: ResourceManagerPage, meta: { role: 'teacher' } },
     { path: '/teacher/knowledge', component: () => import('./pages/KnowledgeManagerPage.vue'), meta: { role: 'teacher' } },
     { path: '/graph', component: () => import('./pages/GraphPage.vue'), meta: { auth: true } },
-    { path: '/admin', component: WorkspacePage, meta: { role: 'admin' } },
+    { path: '/admin', component: AdminDashboardPage, meta: { role: 'admin' } },
     { path: '/forbidden', component: () => import('./pages/ForbiddenPage.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
