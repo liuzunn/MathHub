@@ -4,6 +4,22 @@ import { RouterLink } from 'vue-router'
 import { siComsol, siJetbrains, siLatex, siOrigin, siPosit, siPython, siWolframmathematica, siZotero } from 'simple-icons'
 import ToolIcon from '../components/icons/ToolIcon.vue'
 
+type HomeMe = { displayName: string; roles: string[] }
+const me = ref<HomeMe | null>(null)
+const userRole = computed(() => me.value?.roles?.includes('admin') ? 'admin' : me.value?.roles?.includes('teacher') ? 'teacher' : 'student')
+const workspacePath = computed(() => userRole.value === 'teacher' ? '/teacher' : userRole.value === 'admin' ? '/admin' : '/student')
+const aiPath = computed(() => me.value ? (userRole.value === 'student' ? '/student/assistant' : workspacePath.value) : '/login?redirect=/student/assistant')
+const aiLabel = computed(() => me.value ? (userRole.value === 'student' ? '进入 AI 助手' : '进入工作台') : '登录后开始提问')
+const headerCta = computed(() => me.value ? '进入工作台' : '登录')
+onMounted(async () => {
+  try {
+    const response = await fetch('/api/v1/me', { credentials: 'include' })
+    if (response.ok) me.value = await response.json() as HomeMe
+  } catch {
+    me.value = null
+  }
+})
+
 const query = ref('')
 const activeCategory = ref('全部')
 const pauseTools = ref(false)
@@ -66,9 +82,9 @@ function resetHeroPosition(event: PointerEvent) {
 }
 
 const courses = [
-  { title: '数学建模方法与实践', detail: '从问题分析到模型求解，建立完整建模思维。', meta: '内容待接入', icon: '∑', color: 'lavender' },
-  { title: '优化模型与算法', detail: '掌握规划模型、启发式算法与求解器使用。', meta: '内容待接入', icon: '⌘', color: 'mint' },
-  { title: '数据分析与可视化', detail: '用数据讲清问题，让结果更直观、更可信。', meta: '内容待接入', icon: '⌁', color: 'peach' },
+  { title: '数学建模方法与实践', detail: '从问题分析到模型求解，建立完整建模思维。', meta: '示例卡片', icon: '∑', color: 'lavender' },
+  { title: '优化模型与算法', detail: '掌握规划模型、启发式算法与求解器使用。', meta: '示例卡片', icon: '⌘', color: 'mint' },
+  { title: '数据分析与可视化', detail: '用数据讲清问题，让结果更直观、更可信。', meta: '示例卡片', icon: '⌁', color: 'peach' },
 ]
 const visibleCourses = computed(() => courses.filter((course) =>
   `${course.title} ${course.detail}`.toLowerCase().includes(query.value.trim().toLowerCase()),
@@ -93,7 +109,7 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
       <nav class="main-nav" aria-label="主导航">
         <RouterLink to="/courses">课程</RouterLink><RouterLink to="/competitions">竞赛</RouterLink><RouterLink to="/tools">工具</RouterLink><RouterLink to="/graph">知识图谱</RouterLink>
       </nav>
-      <div class="header-actions"><a class="assistant-link" href="#assistant"><span>✳</span> AI 助手</a><RouterLink class="login-button" to="/login">登录</RouterLink></div>
+      <div class="header-actions"><RouterLink class="assistant-link" :to="aiPath"><span>✳</span> AI 助手</RouterLink><RouterLink class="login-button" :to="me ? workspacePath : '/login'">{{ headerCta }}</RouterLink></div>
     </header>
 
     <main id="top">
@@ -139,9 +155,9 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
 
       <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>首页赛事卡片为简介，目录页展示来自后端的已发布赛事。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
 
-      <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>关系示意展示课程概念、建模方法与工具之间的连接；正式图谱尚未接入业务数据。</p></div><div class="tool-heading-actions"><RouterLink class="text-link" to="/graph">打开知识图谱 ↗</RouterLink><span class="preview-label">关系示意 · 样例</span></div></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
+      <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>图谱页已接入课程知识节点与关系，可按课程查看真实数据；此处为结构示意。</p></div><div class="tool-heading-actions"><RouterLink class="text-link" to="/graph">打开知识图谱 ↗</RouterLink><span class="preview-label">关系示意 · 样例</span></div></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
 
-      <section id="assistant" class="assistant-banner"><div class="assistant-spark" aria-hidden="true">✳</div><div><span>AI WORKSPACE · PLANNED</span><h2>AI 学习工作空间</h2><p>后续阶段接入课程资料检索、引用来源与对话记录；当前首页展示仅为产品规划。</p></div><span class="planned-badge">规划中</span></section>
+      <section id="assistant" class="assistant-banner"><div class="assistant-spark" aria-hidden="true">✳</div><div><span>AI WORKSPACE</span><h2>AI 学习工作空间</h2><p>基于已发布课程资料回答，回答标注引用出处，支持会话记录与反馈；学生登录后即可提问。</p></div><RouterLink class="assistant-cta" :to="aiPath">{{ aiLabel }} ↗</RouterLink></section>
     </main>
     <footer><a class="brand footer-brand" href="#top"><span class="brand-mark">M<span>.</span></span><span>MathHub</span></a><span>让每一次建模探索，都有迹可循。</span><span>© 2026 MathHub</span></footer>
   </div>

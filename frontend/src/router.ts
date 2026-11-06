@@ -5,6 +5,8 @@ import WorkspacePage from './pages/WorkspacePage.vue'
 import DirectoryPage from './pages/DirectoryPage.vue'
 import ResourceManagerPage from './pages/ResourceManagerPage.vue'
 import AssistantPage from './pages/AssistantPage.vue'
+import StudentDashboardPage from './pages/StudentDashboardPage.vue'
+import TeacherDashboardPage from './pages/TeacherDashboardPage.vue'
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -14,9 +16,9 @@ export const router = createRouter({
     { path: '/courses', component: DirectoryPage, meta: { directory: 'courses' } },
     { path: '/competitions', component: DirectoryPage, meta: { directory: 'competitions' } },
     { path: '/tools', component: DirectoryPage, meta: { directory: 'tools' } },
-    { path: '/student', component: WorkspacePage, meta: { role: 'student' } },
+    { path: '/student', component: StudentDashboardPage, meta: { role: 'student' } },
     { path: '/student/assistant', component: AssistantPage, meta: { role: 'student' } },
-    { path: '/teacher', component: WorkspacePage, meta: { role: 'teacher' } },
+    { path: '/teacher', component: TeacherDashboardPage, meta: { role: 'teacher' } },
     { path: '/teacher/resources', component: ResourceManagerPage, meta: { role: 'teacher' } },
     { path: '/teacher/knowledge', component: () => import('./pages/KnowledgeManagerPage.vue'), meta: { role: 'teacher' } },
     { path: '/graph', component: () => import('./pages/GraphPage.vue'), meta: { auth: true } },
