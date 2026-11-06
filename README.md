@@ -4,9 +4,9 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 6: authorized Q&A workflow. Phases 2–5 provide identity and course authorization, read-only catalogs, resource management, and an internal FastAPI parser/index. This phase adds publish-time indexing, per-user allowed-resource filtering, grounded Ollama responses, persisted citations, chat history, and feedback.
+Phase 7: knowledge graph. Phases 2–6 provide identity and course authorization, read-only catalogs, resource management, an internal FastAPI parser/index, and the authorized Q&A workflow. This phase adds relational knowledge nodes, edges, and node-resource links behind a course-scoped `/api/v1/graph` query with draft visibility rules, a Cytoscape knowledge graph page with a table fallback, and a teacher knowledge management page.
 
-The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course, competition, and graph cards are explicitly labeled as examples until real API data is connected.
+The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course and competition cards are explicitly labeled as examples until real API data is connected; the home-page graph preview is a static illustration, while `/graph` reads live data.
 
 ## Local development
 

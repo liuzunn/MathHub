@@ -91,7 +91,7 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
         <span>MathHub</span>
       </a>
       <nav class="main-nav" aria-label="主导航">
-        <RouterLink to="/courses">课程</RouterLink><RouterLink to="/competitions">竞赛</RouterLink><RouterLink to="/tools">工具</RouterLink><a href="#knowledge">知识图谱</a>
+        <RouterLink to="/courses">课程</RouterLink><RouterLink to="/competitions">竞赛</RouterLink><RouterLink to="/tools">工具</RouterLink><RouterLink to="/graph">知识图谱</RouterLink>
       </nav>
       <div class="header-actions"><a class="assistant-link" href="#assistant"><span>✳</span> AI 助手</a><RouterLink class="login-button" to="/login">登录</RouterLink></div>
     </header>
@@ -139,7 +139,7 @@ const visibleCompetitions = computed(() => competitions.filter((item) =>
 
       <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>首页赛事卡片为简介，目录页展示来自后端的已发布赛事。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><div class="competition-icon">{{ item.icon }}</div><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>
 
-      <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>关系示意展示课程概念、建模方法与工具之间的连接；正式图谱尚未接入业务数据。</p></div><span class="preview-label">关系示意 · 样例</span></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
+      <section id="knowledge" class="section knowledge-section"><div class="section-heading"><div><div class="section-kicker">CONNECTED KNOWLEDGE</div><h2>知识之间，也有路径</h2><p>关系示意展示课程概念、建模方法与工具之间的连接；正式图谱尚未接入业务数据。</p></div><div class="tool-heading-actions"><RouterLink class="text-link" to="/graph">打开知识图谱 ↗</RouterLink><span class="preview-label">关系示意 · 样例</span></div></div><div class="knowledge-preview"><div class="knowledge-node node-concept"><span>知识点</span><strong>线性规划</strong></div><span class="knowledge-edge"><i></i><small>常用方法</small></span><div class="knowledge-node node-method"><span>算法</span><strong>单纯形法</strong></div><span class="knowledge-edge"><i></i><small>可使用</small></span><div class="knowledge-node node-tool"><span>工具</span><strong>LINGO</strong></div></div></section>
 
       <section id="assistant" class="assistant-banner"><div class="assistant-spark" aria-hidden="true">✳</div><div><span>AI WORKSPACE · PLANNED</span><h2>AI 学习工作空间</h2><p>后续阶段接入课程资料检索、引用来源与对话记录；当前首页展示仅为产品规划。</p></div><span class="planned-badge">规划中</span></section>
     </main>

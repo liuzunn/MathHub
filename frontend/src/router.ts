@@ -18,6 +18,8 @@ export const router = createRouter({
     { path: '/student/assistant', component: AssistantPage, meta: { role: 'student' } },
     { path: '/teacher', component: WorkspacePage, meta: { role: 'teacher' } },
     { path: '/teacher/resources', component: ResourceManagerPage, meta: { role: 'teacher' } },
+    { path: '/teacher/knowledge', component: () => import('./pages/KnowledgeManagerPage.vue'), meta: { role: 'teacher' } },
+    { path: '/graph', component: () => import('./pages/GraphPage.vue'), meta: { auth: true } },
     { path: '/admin', component: WorkspacePage, meta: { role: 'admin' } },
     { path: '/forbidden', component: () => import('./pages/ForbiddenPage.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
@@ -25,13 +27,18 @@ export const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  const requiresAuth = to.meta.auth === true
   const requiredRole = to.meta.role as string | undefined
-  if (!requiredRole) return true
+  if (!requiresAuth && !requiredRole) return true
   try {
     const response = await fetch('/api/v1/me', { credentials: 'include' })
     if (!response.ok) return { path: '/login', query: { redirect: to.fullPath } }
     const user = await response.json() as { roles?: string[] }
-    return user.roles?.includes(requiredRole) || user.roles?.includes('admin') ? true : '/forbidden'
+    const roles = user.roles ?? []
+    if (requiredRole) {
+      return roles.includes(requiredRole) || roles.includes('admin') ? true : '/forbidden'
+    }
+    return true
   } catch {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
