@@ -1,0 +1,7 @@
+.venv
+.venv38
+__pycache__
+**/__pycache__
+tests
+*.pyc
+.git

@@ -1,0 +1,98 @@
+# MathHub 验收清单（Phase 8）
+
+适用范围：单机部署（Windows 11 + Docker Desktop/WSL2 + 宿主 Ollama + RTX 4060），对应 [实施文档](MathHub-实施文档.md) 第 10 节。  
+验证环境：生产栈 `docker-compose.prod.yml`（Nginx 8081 → Spring Boot → MySQL / FastAPI → Chroma / 宿主 Ollama）。
+
+## 1. 功能与闭环
+
+| # | 验收项 | 结果 | 证据 / 复现方式 |
+|---|---|---|---|
+| 1.1 | 登录、角色路由、对象级授权 | ✅ | `mvn test` 中 `CourseAuthorizationServiceTest` 5 例；E2E 中学生/教师/管理员路由与 403 行为已实测 |
+| 1.2 | 门户、课程/竞赛/工具目录 | ✅ | 只读接口 + 前端页面（Phase 3）；生产栈 `GET /` 200，SPA fallback `/graph` 200 |
+| 1.3 | 资源上传/发布/撤回/下载 | ✅ | Phase 6/7 E2E：DOCX 上传 → 发布 `published`；教师 UI 上传→发布状态流转实测 |
+| 1.4 | RAG 问答、引用、历史、反馈 | ✅ | 学生 UI 提问返回带 `[资料 3]` 的回答和 5 条段落级引用；`message_citations` 持久化并可回放 |
+| 1.5 | 无依据时明确拒答 | ✅ | 空上下文 E2E：`refused=true`，回答“目前没有检索到可用于回答的课程资料…” |
+| 1.6 | 知识图谱浏览与维护 | ✅ | Phase 7：`/graph` 5 节点/4 边渲染；`/teacher/knowledge` 节点/关系/资源关联 CRUD 实测 |
+| 1.7 | 发布后索引、撤回后不可检索 | ✅ | 发布触发 parse→index；撤回调用 `DELETE /internal/resources/{id}`，检索命中 0 |
+
+## 2. 安全与越权
+
+| # | 验收项 | 结果 | 证据 |
+|---|---|---|---|
+| 2.1 | 越权读取课程/图谱 | ✅ | 未选课学生 `GET /graph` → 403；其他课程同样 403 |
+| 2.2 | 越权写入节点/关系 | ✅ | 学生 `POST/DELETE /knowledge-nodes` → 403；`GraphAuthorizationServiceTest` 5 例 |
+| 2.3 | 未发布/草稿内容不进入检索与图谱 | ✅ | 教师置草稿后学生图谱 5→4 节点；检索只接受已发布资源 ID 过滤 |
+| 2.4 | 跨课程关系/资源关联 | ✅ | 跨课程边 → 409；跨课程资源关联在授权层拒绝 |
+| 2.5 | CSRF 与内部服务鉴权 | ✅ | 写请求均校验 `X-XSRF-TOKEN`；缺失/错误 `X-MathHub-Internal-Key` → 401 |
+| 2.6 | 端口暴露面 | ✅ | 生产栈仅 `web:8081` 发布；MySQL(3306)、AI(8000)、backend(8080) 仅在 Docker 网络内 |
+| 2.7 | 响应安全头 | ✅ | `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` |
+| 2.8 | 日志脱敏 | ✅ | Nginx access log 只记录 `$request_method $uri`（实测不含查询串）；后端不记录密码/密钥，异常日志仅方法+URI+堆栈 |
+| 2.9 | 密钥不入库 | ✅ | `AI_INTERNAL_KEY`、数据库口令只从 `.env`/环境变量读取；`.env` 已 gitignore |
+
+## 3. 性能基线（本地单机，Nginx→后端，n=60）
+
+| 接口 | p50 | p95 | 目标 |
+|---|---|---|---|
+| 静态 `index.html` | 1.8 ms | 15.7 ms | 首屏 < 3 s ✅ |
+| `GET /api/v1/health` | 4.5 ms | 19.9 ms | p95 < 1.5 s ✅ |
+| `GET /api/v1/me`（会话） | 4.3 ms | 16.5 ms | ✅ |
+| `GET /api/v1/courses` | 4.4 ms | 17.0 ms | ✅ |
+| `GET /api/v1/graph?courseId=1` | 5.5 ms | 26.5 ms | ✅ |
+
+> 以上不含 Ollama 生成耗时（受显存与模型加载影响，单次约 3–40 s）。复现见附录 A。
+
+## 4. 测试覆盖
+
+| 层 | 命令 | 结果 |
+|---|---|---|
+| 后端单测 | `cd backend; mvn test` | **18 例通过**（认证 1、课程授权 5、图谱授权 5、图谱服务 7） |
+| AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
+| 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过（62 modules） |
+| 生产镜像 | `docker compose -f docker-compose.prod.yml build` | backend / web / ai-service 全部构建成功 |
+| 生产栈冒烟 | `docker compose -f docker-compose.prod.yml up -d` | 4 容器 healthy/running；`/api/v1/health` 200 |
+
+## 5. 备份与恢复演练
+
+演练步骤：备份 → 写入标记数据（课程 `RESTORE-MARKER-2026`）→ 恢复 → 重启应用 → 校验。
+
+| 检查 | 结果 |
+|---|---|
+| `scripts/backup.ps1` | ✅ 生成 `backups/<ts>/` 下 `mathhub.sql`、`uploads.tgz`、`chroma.tgz`、`manifest.json` |
+| `scripts/restore.ps1 -Force` | ✅ 恢复卷 + 导入 SQL，退出码 0 |
+| 恢复后数据 | ✅ 标记课程消失，`PROD-SMOKE-2026` 与 admin 账号仍在；登录 200 |
+| 恢复后服务 | ✅ backend healthy，`/api/v1/health` 200 |
+| 向量索引恢复 | ✅ `chroma.tgz` 回灌，AI 服务 `/internal/retrieve` 200 |
+
+## 6. 待部署时执行 / 已知边界
+
+| 项 | 状态 | 说明 |
+|---|---|---|
+| HTTPS | ⏳ 待部署 | 本地为 HTTP；公网需前置 HTTPS（域名/证书），并设 `SESSION_COOKIE_SECURE=true` |
+| 公网反向代理 | ⏳ 待部署 | 见 `docs/Deployment.md`；MySQL/AI 不暴露公网 |
+| 并发压测 | ⏳ 待压测 | 本清单为单机串行基线；并发与显存上限需按实际学生数评估 |
+| OCR / 扫描版 PDF | ❌ 不支持 | 实施文档已声明；扫描件需先 OCR |
+| 知识图谱自由画布编辑 | ❌ 本期不含 | Phase 7 用表单维护，自由画布留待后续 |
+| Neo4j / Redis / 统一认证 | ❌ 本期不含 | 实施文档列为可选第二阶段 |
+
+## 附录 A：复现命令
+
+```powershell
+# 后端测试
+cd backend; mvn test
+
+# 前端类型检查与构建
+cd frontend; npm run build
+
+# 生产栈
+docker compose -f docker-compose.prod.yml up -d --build
+curl http://localhost:8081/api/v1/health
+curl -I http://localhost:8081/
+
+# 备份 / 恢复
+.\scripts\backup.ps1
+.\scripts\restore.ps1 -BackupPath .\backups\<时间戳> -Force
+docker compose -f docker-compose.prod.yml restart backend ai-service
+
+# AI 解析器测试（用已构建镜像）
+docker run --rm -v "${PWD}\ai-service\tests:/service/tests:ro" mathhub-prod-ai-service python -m unittest discover -s tests
+```

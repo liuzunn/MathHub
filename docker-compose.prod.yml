@@ -1,0 +1,75 @@
+name: mathhub-prod
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mathhub-prod-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mathhub
+      MYSQL_USER: ${DATABASE_USERNAME:-mathhub}
+      MYSQL_PASSWORD: ${DATABASE_PASSWORD:-mathhub-dev-only}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-dev-only}
+      TZ: UTC
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  ai-service:
+    build: ./ai-service
+    container_name: mathhub-prod-ai-service
+    restart: unless-stopped
+    environment:
+      AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:-}
+      CHROMA_PATH: /data/chroma
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-nomic-embed-text}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen2.5:7b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ai-data:/data
+
+  backend:
+    build: ./backend
+    container_name: mathhub-prod-backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:mysql://mysql:3306/mathhub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-mathhub}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-mathhub-dev-only}
+      AI_SERVICE_URL: http://ai-service:8000
+      AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:-}
+      UPLOAD_STORAGE_PATH: /data/uploads
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      AUTH_BOOTSTRAP_ADMIN_ENABLED: ${AUTH_BOOTSTRAP_ADMIN_ENABLED:-false}
+      AUTH_BOOTSTRAP_ADMIN_USERNAME: ${AUTH_BOOTSTRAP_ADMIN_USERNAME:-}
+      AUTH_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-}
+      AUTH_BOOTSTRAP_ADMIN_DISPLAY_NAME: ${AUTH_BOOTSTRAP_ADMIN_DISPLAY_NAME:-系统管理员}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ai-service:
+        condition: service_started
+
+  web:
+    build: ./frontend
+    container_name: mathhub-prod-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8081}:80"
+    depends_on:
+      backend:
+        condition: service_started
+
+volumes:
+  mysql-data:
+  ai-data:
+  uploads:

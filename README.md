@@ -4,7 +4,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 7: knowledge graph. Phases 2–6 provide identity and course authorization, read-only catalogs, resource management, an internal FastAPI parser/index, and the authorized Q&A workflow. This phase adds relational knowledge nodes, edges, and node-resource links behind a course-scoped `/api/v1/graph` query with draft visibility rules, a Cytoscape knowledge graph page with a table fallback, and a teacher knowledge management page.
+Phase 8: deployment and wrap-up. Phases 2–7 provide identity and course authorization, read-only catalogs, resource management, an internal FastAPI parser/index, the authorized Q&A workflow, and the course knowledge graph. This phase adds a production-style Docker Compose stack (Nginx reverse proxy, Spring Boot, FastAPI, MySQL, host Ollama), backup/restore tooling, a deployment runbook, and a verified acceptance checklist.
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. Course and competition cards are explicitly labeled as examples until real API data is connected; the home-page graph preview is a static illustration, while `/graph` reads live data.
 
@@ -51,6 +51,10 @@ mvn spring-boot:run
 ```
 
 The bootstrap only creates the account when that username does not already exist. The browser API uses an HTTP-only session cookie and CSRF token; Vite proxies `/api` to port 8080 during development.
+
+## Deployment
+
+A production-style single-machine stack is defined in `docker-compose.prod.yml`. Only the Nginx web service publishes a port (`${WEB_PORT:-8081}`) and it proxies `/api` to Spring Boot; MySQL, the AI service, and the backend stay on the internal Docker network. See [docs/Deployment.md](docs/Deployment.md) for build/run/backup/restore and [docs/Acceptance-Checklist.md](docs/Acceptance-Checklist.md) for the phase-8 verification record. Backups use [scripts/backup.ps1](scripts/backup.ps1) and [scripts/restore.ps1](scripts/restore.ps1).
 
 ## Reuse research
 
