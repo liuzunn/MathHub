@@ -16,3 +16,6 @@ ai-service/var/
 *.log
 .DS_Store
 backups/
+
+# Local agent workspace
+.workbuddy/
