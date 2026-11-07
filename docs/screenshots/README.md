@@ -16,12 +16,16 @@
 | `resource-preview-1280.png` | PDF 在线预览弹窗 | 1280 |
 | `resource-confirm-1440.png` | 撤回资源二次确认 | 1440 |
 | `assistant-conversation-1440.png` | AI 助手回答与引用 | 1440 |
+| `assistant-render-1440.png` | 回答渲染（markdown-it + KaTeX） | 1440 |
 | `assistant-390.png` | AI 助手移动端 | 390 |
 | `teacher-feedback-1440.png` | 教师问答反馈概览 | 1440 |
 | `admin-users-1440.png` / `admin-users-390.png` | 管理员账号与角色 | 1440 / 390 |
 | `admin-audit-1440.png` | 管理员审计日志 | 1440 |
+| `admin-audit-tab-1440.png` | 管理员审计日志（切换标签后） | 1440 |
 | `student-dashboard-1440.png` | 学生工作台 | 1440 |
 | `knowledge-graph-1440.png` | 知识图谱 | 1440 |
+
+> 2026-11-07 复核补充：`assistant-render-1440.png` 与 `admin-audit-tab-1440.png` 由 Playwright（系统 Edge channel）拍摄。
 
 ## 早期留存
 

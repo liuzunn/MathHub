@@ -178,9 +178,15 @@
 | 资源元信息直接展示长 MIME 串并换行 | 改为 PDF / Word / PowerPoint 友好标签，原始 MIME 放入 `title` |
 | 登录页「显示密码」按钮嵌在 `label` 内，读屏名称冲突且自动化无法定位 | 拆分为 `label[for]` + 独立按钮 |
 | 预览 iframe 被 `X-Frame-Options: DENY` 阻止 | 后端与 Nginx 改为 `SAMEORIGIN`，仅允许同源嵌入 |
-| 回答中的 Markdown/LaTeX 原样显示 | 调整生成提示词为纯文本回答，禁止 Markdown 与 LaTeX 定界符 |
+| 回答中的 Markdown/LaTeX 原样显示 | 提示词约束 + **前端渲染**：新增 `utils/answerRenderer.ts`，用 markdown-it 解析标题/列表/粗体，用 KaTeX 渲染 `\(…\)`、`\[…\]`、`$…$`、`$$…$$`；回答区改为 `v-html` 渲染并禁用原始 HTML（防 XSS）。2026-11-07 复核确认仅靠提示词仍会出现 LaTeX 定界符，故补此前端渲染 |
 
 截图归档于 `docs/screenshots/`：`home-1440/768/390`、`login-1440`、`competitions-1440`、`competition-detail-1440`、`competition-filters-1440`、`course-detail-1440`、`resource-manager-1440`、`resource-preview-1280`、`resource-confirm-1440`、`assistant-conversation-1440`、`assistant-390`、`teacher-feedback-1440`、`admin-users-1440/390`、`admin-audit-1440`、`knowledge-graph-1440`、`student-dashboard-1440`。
+
+### 9.3.1 复核修正（2026-11-07）
+
+- **Markdown/LaTeX**：本轮独立复核发现“仅调整生成提示词”并不能保证模型不输出 LaTeX（实测回答仍出现 `\[…\]`），浏览器截图亦可见原样文本；已补齐前端渲染（markdown-it + KaTeX，禁用原始 HTML），并用 Playwright 直接调用渲染模块验证：KaTeX 节点生成、粗体/有序列表生效、无残留定界符、`<img onerror>` 被转义。截图见 `docs/screenshots/assistant-render-1440.png`。
+- 该修复同时把 AI 助手路由改为懒加载，避免 KaTeX 进入首屏包（主包 193 KB，助手 chunk 372 KB）。
+
 
 ### 9.4 部署收尾
 

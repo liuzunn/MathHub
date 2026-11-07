@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import { renderAnswer } from '../utils/answerRenderer'
 
 type Session = { id: number; title: string; createdAt: string }
 type Citation = { ordinal: number; resourceId: number; title: string; locatorType: string; locatorValue: string }
@@ -218,7 +219,8 @@ onMounted(loadSessions)
 
           <article v-for="message in messages" :key="message.id" class="message" :class="message.role">
             <strong>{{ message.role === 'user' ? '我' : 'MathHub 助手' }}</strong>
-            <p>{{ message.content }}</p>
+            <div v-if="message.role === 'assistant'" class="answer-body" v-html="renderAnswer(message.content)"></div>
+            <p v-else>{{ message.content }}</p>
             <div v-if="message.citations?.length" class="citations">
               <span class="citations-label">引用资料</span>
               <a
@@ -328,4 +330,18 @@ onMounted(loadSessions)
   .composer{width:calc(100% - 32px);margin-bottom:14px}
   .notice{width:calc(100% - 32px)}
 }
+
+.answer-body{font-size:14px;line-height:1.8;color:var(--mh-ink,#202238)}
+.answer-body :deep(p){margin:0 0 10px}
+.answer-body :deep(p:last-child){margin-bottom:0}
+.answer-body :deep(strong){font-weight:600}
+.answer-body :deep(ol),.answer-body :deep(ul){margin:0 0 10px 22px;padding:0}
+.answer-body :deep(li){margin:4px 0}
+.answer-body :deep(h1),.answer-body :deep(h2),.answer-body :deep(h3),.answer-body :deep(h4){margin:14px 0 8px;font-size:15px;font-weight:600}
+.answer-body :deep(code){background:#f3f2f8;border-radius:4px;padding:1px 5px;font-size:12px}
+.answer-body :deep(pre){background:#f7f8fc;border-radius:8px;padding:10px;overflow:auto}
+.answer-body :deep(pre code){background:transparent;padding:0}
+.answer-body :deep(a){color:var(--mh-accent-ink,#5e56bb);text-decoration:underline}
+.answer-body :deep(.katex-display){overflow-x:auto;overflow-y:hidden;padding:6px 0;margin:8px 0}
+.answer-body :deep(.math-fallback){font-family:ui-monospace,monospace;font-size:12px;background:#f7f8fc;padding:1px 4px;border-radius:4px}
 </style>

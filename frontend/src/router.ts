@@ -3,7 +3,6 @@ import HomePage from './pages/HomePage.vue'
 import LoginPage from './pages/LoginPage.vue'
 import DirectoryPage from './pages/DirectoryPage.vue'
 import ResourceManagerPage from './pages/ResourceManagerPage.vue'
-import AssistantPage from './pages/AssistantPage.vue'
 import StudentDashboardPage from './pages/StudentDashboardPage.vue'
 import TeacherDashboardPage from './pages/TeacherDashboardPage.vue'
 import AdminDashboardPage from './pages/AdminDashboardPage.vue'
@@ -20,7 +19,7 @@ export const router = createRouter({
     { path: '/tools', component: DirectoryPage, meta: { directory: 'tools' } },
     { path: '/tools/:slug', component: () => import('./pages/ToolDetailPage.vue') },
     { path: '/student', component: StudentDashboardPage, meta: { role: 'student' } },
-    { path: '/student/assistant', component: AssistantPage, meta: { role: 'student' } },
+    { path: '/student/assistant', component: () => import('./pages/AssistantPage.vue'), meta: { role: 'student' } },
     { path: '/teacher', component: TeacherDashboardPage, meta: { role: 'teacher' } },
     { path: '/teacher/resources', component: ResourceManagerPage, meta: { role: 'teacher' } },
     { path: '/teacher/knowledge', component: () => import('./pages/KnowledgeManagerPage.vue'), meta: { role: 'teacher' } },
