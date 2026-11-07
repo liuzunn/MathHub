@@ -13,10 +13,13 @@
 | `competition-filters-1440.png` | 年份 + 类型筛选结果（1/8 条） | 1440 |
 | `course-detail-1440.png` | 课程详情与资料预览入口 | 1440 |
 | `resource-manager-1440.png` | 教师资源管理（拖放、筛选） | 1440 |
-| `resource-preview-1280.png` | PDF 在线预览弹窗 | 1280 |
+| `resource-preview-1280.png` | PDF 在线预览弹窗（无头 Chromium，内容区空白属已知限制） | 1280 |
+| `resource-preview-edge-1280.png` | PDF 在线预览（系统 Edge，正常渲染页面内容） | 1280 |
 | `resource-confirm-1440.png` | 撤回资源二次确认 | 1440 |
 | `assistant-conversation-1440.png` | AI 助手回答与引用 | 1440 |
 | `assistant-render-1440.png` | 回答渲染（markdown-it + KaTeX） | 1440 |
+| `assistant-render-edge-1440.png` | 回答渲染复核（系统 Edge，公式/列表/粗体） | 1440 |
+| `assistant-citations-1440.png` | PDF 第 1 页与 PPTX 第 2 张幻灯片引用 | 1440 |
 | `assistant-390.png` | AI 助手移动端 | 390 |
 | `teacher-feedback-1440.png` | 教师问答反馈概览 | 1440 |
 | `admin-users-1440.png` / `admin-users-390.png` | 管理员账号与角色 | 1440 / 390 |
@@ -31,4 +34,4 @@
 
 `home-before-1440.png` 为首页改版前对照；`course-detail.png`、`course-members.png`、`resource-failed.png`、`resource-retry*.png`、`competition-detail.png`、`tool-detail.png`、`assistant.png`、`knowledge-graph.png`、`admin-users.png`、`student-dashboard.png` 为 Phase 9 证据，保留用于对比，不再代表当前界面。
 
-> 预览截图中 PDF 内容区为空白，是无头 Chromium 不加载 PDF 插件的已知限制；该截图仅用于证明弹窗、内联响应与查看器壳层可用。
+> 预览截图中 PDF 内容区为空白，是无头 Chromium 不加载 PDF 插件的已知限制；`resource-preview-edge-1280.png` 已用系统 Edge 确认真实浏览器可正常渲染。无头截图仅用于证明弹窗、内联响应与查看器壳层可用。

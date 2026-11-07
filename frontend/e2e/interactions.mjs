@@ -1,0 +1,218 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { baseUrl, courseId, hasAccount, launchBrowser, login } from './lib.mjs'
+
+const browser = await launchBrowser()
+const results = []
+const artifacts = path.resolve(import.meta.dirname, '../test-results')
+fs.mkdirSync(artifacts, { recursive: true })
+
+function record(name, status, detail = '') {
+  results.push({ name, status, detail })
+  const label = status === 'pass' ? 'PASS' : status === 'skip' ? 'SKIP' : 'FAIL'
+  console.log(`${label.padEnd(4)} ${name}${detail ? ' — ' + detail : ''}`)
+}
+
+async function run(name, role, action) {
+  if (role && !hasAccount(role)) {
+    record(name, 'skip', `缺少 ${role.toUpperCase()} 账号环境变量`)
+    return
+  }
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    reducedMotion: 'reduce',
+    locale: 'zh-CN',
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(15000)
+  try {
+    if (role) await login(page, role)
+    const outcome = await action(page)
+    if (outcome === 'skip') record(name, 'skip', '当前数据不满足前置条件')
+    else record(name, 'pass', typeof outcome === 'string' ? outcome : '')
+  } catch (error) {
+    const file = path.join(artifacts, name.replace(/[^\w-]+/g, '-') + '.png')
+    await page.screenshot({ path: file, fullPage: true }).catch(() => {})
+    record(name, 'fail', `${String(error).split('\n')[0].slice(0, 180)} (${file})`)
+  } finally {
+    await context.close()
+  }
+}
+
+await run('assistant-suggestions', 'student', async (page) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto(baseUrl + '/student/assistant', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(800)
+  // Existing conversations open automatically, so create a fresh empty session first.
+  await page.getByRole('button', { name: '＋ 新建' }).click()
+  await page.waitForTimeout(700)
+  const count = await page.locator('.suggestion').count()
+  if (count < 3) throw new Error(`建议问题只有 ${count} 条`)
+  await page.getByRole('button', { name: '清空会话' }).click()
+  await page.waitForTimeout(700)
+  return `${count} 条，清理临时会话`
+})
+
+await run('assistant-answer-render', 'student', async (page) => {
+  await page.goto(baseUrl + '/student/assistant', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1000)
+  const target = await page.evaluate(async () => {
+    const sessions = await (await fetch('/api/v1/chat/sessions', { credentials: 'include' })).json()
+    for (let index = 0; index < sessions.length; index += 1) {
+      const conversation = await (await fetch(`/api/v1/chat/sessions/${sessions[index].id}`, { credentials: 'include' })).json()
+      const message = conversation.messages.find((item) => item.role === 'assistant' && /\\\[|\\\(/.test(item.content))
+      if (message) return { index, title: sessions[index].title }
+    }
+    return null
+  })
+  if (!target) return 'skip'
+  await page.locator('.session-item').nth(target.index).click()
+  await page.waitForTimeout(800)
+  const answer = page.locator('.message.assistant').last()
+  const text = await answer.innerText()
+  if (text.includes('\\[') || text.includes('\\(')) throw new Error('回答中仍有 LaTeX 定界符')
+  const katex = await answer.locator('.katex').count()
+  if (!katex) throw new Error('含 LaTeX 的回答未生成 KaTeX 节点')
+  return `${target.title}：KaTeX ${katex} 节点，无残留定界符`
+})
+
+await run('assistant-clear-session', 'student', async (page) => {
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto(baseUrl + '/student/assistant', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  const before = await page.locator('.session-item').count()
+  await page.getByRole('button', { name: '＋ 新建' }).click()
+  await page.waitForTimeout(700)
+  const created = await page.locator('.session-item').count()
+  if (created !== before + 1) throw new Error(`新建会话后数量异常：${before} -> ${created}`)
+  await page.getByRole('button', { name: '清空会话' }).click()
+  await page.waitForTimeout(900)
+  const after = await page.locator('.session-item').count()
+  if (after !== before) throw new Error(`清空会话后数量异常：${before} -> ${after}`)
+  return `${before} → ${created} → ${after}`
+})
+
+await run('competition-year-filter', null, async (page) => {
+  await page.goto(baseUrl + '/competitions/cmcm', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  const total = await page.locator('.catalogue-item').count()
+  if (!total) return 'skip'
+  await page.getByRole('button', { name: '2024', exact: true }).click()
+  await page.waitForTimeout(250)
+  const filtered = await page.locator('.catalogue-item').count()
+  if (filtered >= total || filtered === 0) throw new Error(`年份筛选无效：${total} -> ${filtered}`)
+  return `${total} -> ${filtered}`
+})
+
+await run('competition-type-filter', null, async (page) => {
+  await page.goto(baseUrl + '/competitions/cmcm', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  if (!(await page.locator('.catalogue-item').count())) return 'skip'
+  await page.getByRole('button', { name: '2024', exact: true }).click()
+  await page.waitForTimeout(250)
+  const afterYear = await page.locator('.catalogue-item').count()
+  await page.getByRole('button', { name: '优秀论文', exact: true }).click()
+  await page.waitForTimeout(250)
+  const afterType = await page.locator('.catalogue-item').count()
+  if (afterType >= afterYear) throw new Error(`类型筛选无效：${afterYear} -> ${afterType}`)
+  return `${afterYear} -> ${afterType}`
+})
+
+await run('resource-withdraw-confirm', 'teacher', async (page) => {
+  await page.goto(baseUrl + '/teacher/resources', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1100)
+  const withdraw = page.getByRole('button', { name: '撤回', exact: true })
+  if (!(await withdraw.count())) return 'skip'
+  const publishedBefore = await page.locator('.badge.published').count()
+  await withdraw.first().click()
+  await page.waitForTimeout(300)
+  if (!(await page.locator('.modal').isVisible())) throw new Error('未出现二次确认弹窗')
+  await page.getByRole('button', { name: '取消', exact: true }).click()
+  await page.waitForTimeout(300)
+  const publishedAfter = await page.locator('.badge.published').count()
+  if (publishedAfter !== publishedBefore) throw new Error('取消后资源状态发生变化')
+  return `已发布 ${publishedBefore} 份保持不变`
+})
+
+await run('resource-dropzone', 'teacher', async (page) => {
+  await page.goto(baseUrl + '/teacher/resources', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1000)
+  const fixture = fixtureBase64('sample.pdf')
+  const handle = await page.evaluateHandle((content) => {
+    const bytes = Uint8Array.from(atob(content), (char) => char.charCodeAt(0))
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([bytes], '拖放回归.pdf', { type: 'application/pdf' }))
+    return transfer
+  }, fixture)
+  await page.locator('.dropzone').dispatchEvent('drop', { dataTransfer: handle })
+  await page.waitForTimeout(300)
+  const text = await page.locator('.dropzone').innerText()
+  if (!text.includes('拖放回归.pdf')) throw new Error('拖放后未显示文件名')
+  return '拖放 PDF 被接受'
+})
+
+await run('resource-preview-dialog', 'teacher', async (page) => {
+  await page.goto(baseUrl + '/teacher/resources', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1100)
+  const preview = page.getByRole('button', { name: '预览', exact: true })
+  if (!(await preview.count())) return 'skip'
+  await preview.first().click()
+  await page.waitForTimeout(800)
+  if (!(await page.locator('.preview-dialog').isVisible())) throw new Error('预览弹窗未打开')
+  const frame = await page.locator('.preview-dialog iframe').count()
+  await page.getByRole('button', { name: '关闭预览' }).click()
+  await page.waitForTimeout(200)
+  return `iframe=${frame}`
+})
+
+await run('admin-audit-tab', 'admin', async (page) => {
+  await page.goto(baseUrl + '/admin', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  await page.getByRole('button', { name: /审计日志/ }).click()
+  await page.waitForTimeout(900)
+  const rows = await page.locator('.audit-table tbody tr').count()
+  const empty = await page.locator('.audit-block .dash-empty').count()
+  if (!rows && !empty) throw new Error('审计页既无记录也无空状态')
+  return `${rows} 条记录`
+})
+
+await run('admin-self-protection', 'admin', async (page) => {
+  await page.goto(baseUrl + '/admin', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1000)
+  const me = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/me', { credentials: 'include' })
+    return response.ok ? (await response.json()).username : ''
+  })
+  const row = page.locator('tr', { hasText: `@${me}` }).first()
+  if (!(await row.count())) return 'skip'
+  const button = row.getByRole('button', { name: '停用', exact: true })
+  if (!(await button.isDisabled())) throw new Error('自己的停用按钮未禁用')
+  return `当前账号 @${me} 的停用按钮已禁用`
+})
+
+await run('login-throttle', null, async (page) => {
+  await page.goto(baseUrl + '/login', { waitUntil: 'domcontentloaded' })
+  const username = `e2e-${Date.now()}`
+  let message = ''
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await page.locator('#login-username').fill(username)
+    await page.locator('#login-password').fill('definitely-wrong-password')
+    await page.getByRole('button', { name: '登录' }).click()
+    await page.waitForTimeout(450)
+    message = await page.locator('.login-error').innerText().catch(() => '')
+  }
+  if (!message.includes('频繁')) throw new Error(`第 6 次未返回限速提示：${message.slice(0, 60)}`)
+  return message.slice(0, 30)
+})
+
+function fixtureBase64(name) {
+  return fs.readFileSync(path.resolve(import.meta.dirname, 'fixtures', name)).toString('base64')
+}
+
+await browser.close()
+
+const failed = results.filter((result) => result.status === 'fail')
+const passed = results.filter((result) => result.status === 'pass')
+const skipped = results.filter((result) => result.status === 'skip')
+console.log(`\n${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped (${baseUrl}, course ${courseId()})`)
+process.exitCode = failed.length ? 1 : 0

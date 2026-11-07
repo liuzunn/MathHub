@@ -19,3 +19,6 @@ backups/
 
 # Local agent workspace
 .workbuddy/
+
+# Playwright failure artifacts
+frontend/test-results/

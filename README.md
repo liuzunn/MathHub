@@ -28,6 +28,20 @@ npm run dev
 
 The portal is served at `http://localhost:5173`.
 
+Interactive regression checks live in `frontend/e2e` and run against a seeded database (one course with a published PDF, competition `cmcm` items, and one account per role). Install Chromium once, then provide credentials through environment variables:
+
+```powershell
+$env:PLAYWRIGHT_BROWSERS_PATH = "D:\AppData\Local\ms-playwright"
+cd frontend
+npx playwright install chromium
+$env:MATHHUB_STUDENT_USER = "student01"; $env:MATHHUB_STUDENT_PASSWORD = "<password>"
+$env:MATHHUB_TEACHER_USER = "teacher01"; $env:MATHHUB_TEACHER_PASSWORD = "<password>"
+$env:MATHHUB_ADMIN_USER = "admin"; $env:MATHHUB_ADMIN_PASSWORD = "<password>"
+npm run test:e2e
+```
+
+The suite falls back to the system Edge channel when the bundled browser is unavailable, and reports `SKIP` for roles without credentials instead of passing silently. See [frontend/e2e/README.md](frontend/e2e/README.md).
+
 ```powershell
 cd backend
 mvn spring-boot:run

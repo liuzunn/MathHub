@@ -213,11 +213,23 @@
 | 登录限速 | 第 6 次 429，提示含剩余秒数 |
 | Playwright 交互脚本 | 10/10 通过 |
 
-### 9.6 结论与边界
+### 9.6 Phase 11 P0 复验（2026-11-07）
+
+| 项目 | 结果 | 证据 |
+|---|---|---|
+| 真实浏览器 PDF 预览 | ✅ | 使用系统 Edge 打开课程 4 的 PDF 预览，iframe 内正常显示 `MathHub Preview Test` 页面内容、页码 1/1、缩放与下载工具栏；截图 `resource-preview-edge-1280.png` |
+| PDF 页码引用 | ✅ | 学生提问 `What does the MathHub preview PDF contain?`，回答附带 `线性规划预览验证 · 第 1 页`（resource 6，locator_type=page，value=1） |
+| PPTX 幻灯片引用 | ✅ | 上传两页 PPTX 并发布；`resource_chunks` 记录 slide 1/2；提问“灵敏度分析的步骤有哪些？”，回答附带 `灵敏度分析与论文结构讲义 · 第 2 张幻灯片`（resource 8）；截图 `assistant-citations-1440.png` |
+| 仓库内 E2E | ✅ | 新增 `frontend/e2e/`（11 条用例）与 `npm run test:e2e`；匹配版 Chromium 1254 安装到 `D:\AppData\Local\ms-playwright`（经 npmmirror 镜像下载），实测 **11 passed / 0 failed / 0 skipped**；无浏览器时自动回退系统 Edge |
+| 渲染修复复核 | ✅ | Edge 中历史 LaTeX 回答生成 6 个 KaTeX 节点、8 处粗体、2 个列表，无 `\[`/`\(` 残留；截图 `assistant-render-edge-1440.png` |
+
+> 仓库内 E2E 需要三个角色的账号环境变量，缺少时对应用例标记 `SKIP` 而不是误报通过；详见 `frontend/e2e/README.md`。
+
+### 9.7 结论与边界
 
 - 本轮 P0/P1 功能全部关闭，原有 MVP 闭环（登录/授权、资源生命周期、RAG 引用、图谱、备份恢复）回归通过，**验收结论维持通过**。
-- 边界：① HTTPS 仅提供配置样例，未用公网域名与证书实跑；② 无头 Chromium 不渲染 PDF 页面内容，预览只验证到 iframe 加载、内联响应头与查看器壳层，真实浏览器需人工复核；③ 登录限速为单实例内存计数，扩容多实例需换共享存储；④ 备份任务注册为当前用户级，只在登录会话中运行，且依赖 Docker Desktop 已启动；⑤ 竞赛条目为目录数据，暂无附件资源；⑥ 审计日志按时间倒序分页，未做全文检索。
-- 演示账号（开发库）：`audit-teacher`（教师）、`audit-student`（学生）；`audit-temp` 已停用，用于账号管理验证；验证用临时管理员 `audit-admin` 已在验收结束后停用，日常管理请使用原有管理员账号。
+- 边界：① HTTPS 仅提供配置样例，未用公网域名与证书实跑；② 无头 Chromium 不渲染 PDF 页面内容，但已用系统 Edge 确认真实浏览器可正常预览；③ 登录限速为单实例内存计数，扩容多实例需换共享存储；④ 备份任务注册为当前用户级，只在登录会话中运行，且依赖 Docker Desktop 已启动；⑤ 竞赛条目为目录数据，暂无附件资源；⑥ 审计日志按时间倒序分页，未做全文检索。
+- 演示账号（开发库）：`audit-teacher`（教师）、`audit-student`（学生）；`audit-temp` 已停用，用于账号管理验证；验证用临时管理员 `audit-admin` 在 E2E 期间临时启用，复验结束后再次停用，日常管理请使用原有管理员账号。
 
 ## 附录 A：复现命令
 

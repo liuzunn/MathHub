@@ -2,7 +2,7 @@
 
 ## Product and architecture
 - Follow `docs/MathHub-实施文档.md` and the existing database schema as the source of truth.
-- Deliver one documented phase at a time. Current phase: Phase 10 closeout (controller integration tests, resource preview, design audit, admin audit/account management, competition catalogue entries, login throttling, assistant and teacher feedback, deployment wrap-up); preserve the Spring authorization boundary around internal AI calls.
+- Deliver one documented phase at a time. Current phase: Phase 11 (real-browser verification, PDF/PPTX citation coverage, in-repo Playwright regression suite); preserve the Spring authorization boundary around internal AI calls.
 - Keep the frontend on Vue 3 + TypeScript unless an environment constraint requires otherwise. Business APIs will use Spring Boot + MySQL; keep service boundaries explicit.
 - Do not add a technology or dependency without a concrete need. Prefer small, maintained open-source components and review their license and fit before reuse.
 
