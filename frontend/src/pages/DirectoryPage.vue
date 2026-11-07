@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
+import AppHeader from '../components/AppHeader.vue'
 
 const route = useRoute()
 const items = ref<Array<Record<string, unknown>>>([])
@@ -45,33 +46,39 @@ watch(() => route.meta.directory, load)
 </script>
 
 <template>
-  <main class="directory">
-    <RouterLink to="/" class="back">← MathHub 首页</RouterLink>
-    <span class="section-kicker">EXPLORE MATHHUB</span>
-    <h1>{{ title() }}</h1>
-    <p class="intro">目录内容来自平台 API；课程仅显示当前账号可访问的课程。点击任意卡片查看详情。</p>
+  <div class="directory-shell">
+    <AppHeader />
+    <main class="directory">
+      <nav class="crumbs" aria-label="面包屑"><RouterLink to="/">← MathHub 首页</RouterLink></nav>
+      <span class="section-kicker">EXPLORE MATHHUB</span>
+      <h1>{{ title() }}</h1>
+      <p class="intro">目录内容来自平台 API；课程仅显示当前账号可访问的课程。点击任意卡片查看详情。</p>
 
-    <p v-if="busy" class="hint" role="status">正在加载…</p>
-    <p v-else-if="error" class="error" role="status">
-      <span>{{ error }}</span>
-      <button type="button" @click="load">重试</button>
-      <RouterLink v-if="route.meta.directory === 'courses'" to="/login">登录</RouterLink>
-    </p>
-    <p v-else-if="items.length === 0" class="empty">暂无已发布内容。</p>
-    <div v-else class="grid">
-      <RouterLink v-for="item in items" :key="String(item.slug ?? item.id)" class="item" :to="detailLink(item)">
-        <span class="item-meta">{{ item.category ?? item.organizer ?? item.code ?? 'MATHHUB' }}</span>
-        <h2>{{ item.name ?? item.title }}</h2>
-        <p>{{ item.summary ?? item.description ?? '简介待补充。' }}</p>
-        <span class="item-more">查看详情 <span aria-hidden="true">→</span></span>
-      </RouterLink>
-    </div>
-  </main>
+      <p v-if="busy" class="hint" role="status">正在加载…</p>
+      <p v-else-if="error" class="error" role="status">
+        <span>{{ error }}</span>
+        <button type="button" @click="load">重试</button>
+        <RouterLink v-if="route.meta.directory === 'courses'" to="/login">登录</RouterLink>
+      </p>
+      <p v-else-if="items.length === 0" class="empty">暂无已发布内容。</p>
+      <div v-else class="grid">
+        <RouterLink v-for="item in items" :key="String(item.slug ?? item.id)" class="item" :to="detailLink(item)">
+          <span class="item-meta">{{ item.category ?? item.organizer ?? item.code ?? 'MATHHUB' }}</span>
+          <h2>{{ item.name ?? item.title }}</h2>
+          <p>{{ item.summary ?? item.description ?? '简介待补充。' }}</p>
+          <span class="item-more">查看详情 <span aria-hidden="true">→</span></span>
+        </RouterLink>
+      </div>
+    </main>
+  </div>
 </template>
 
 <style scoped>
-.directory{max-width:1100px;margin:0 auto;padding:42px 24px 72px;color:var(--mh-ink,#202238)}
-.back{display:block;margin-bottom:48px;color:var(--mh-accent,#6d64c8);text-decoration:none;font-size:13px}
+.directory-shell{min-height:100vh;background:var(--mh-surface-sunken,#f8f9fc);color:var(--mh-ink,#202238)}
+.directory{max-width:1100px;margin:0 auto;padding:32px 24px 72px}
+.crumbs{display:flex;gap:8px;margin-bottom:22px;font-size:var(--mh-text-sm,12px)}
+.crumbs a{color:var(--mh-accent,#6d64c8);text-decoration:none}
+.crumbs a:hover{text-decoration:underline}
 .section-kicker{font-size:11px;letter-spacing:.18em;color:var(--mh-accent-ink,#8f86e8)}
 .directory h1{font-size:clamp(28px,4vw,34px);margin:10px 0}
 .intro{color:var(--mh-muted,#85889b);font-size:13px;line-height:1.7}

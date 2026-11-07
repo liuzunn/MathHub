@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -32,16 +33,22 @@ public class AuthController {
     private final SecurityContextRepository securityContextRepository;
     private final CookieCsrfTokenRepository csrfTokenRepository;
     private final Duration sessionTimeout;
+    private final LoginRateLimiter loginRateLimiter;
+    private final boolean trustForwardedFor;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository securityContextRepository,
             CookieCsrfTokenRepository csrfTokenRepository,
-            @Value("${server.servlet.session.timeout:8h}") Duration sessionTimeout) {
+            LoginRateLimiter loginRateLimiter,
+            @Value("${server.servlet.session.timeout:8h}") Duration sessionTimeout,
+            @Value("${mathhub.auth.trust-forwarded-for:false}") boolean trustForwardedFor) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.csrfTokenRepository = csrfTokenRepository;
+        this.loginRateLimiter = loginRateLimiter;
         this.sessionTimeout = sessionTimeout;
+        this.trustForwardedFor = trustForwardedFor;
     }
 
     @GetMapping("/auth/csrf")
@@ -56,14 +63,21 @@ public class AuthController {
             HttpServletRequest request,
             HttpServletResponse response) {
         Authentication authentication;
+        String attemptKey = attemptKey(loginRequest.username(), request);
+        long retryAfter = loginRateLimiter.retryAfterSeconds(attemptKey);
+        if (retryAfter > 0) {
+            throw new LoginRateLimitedException(retryAfter);
+        }
         try {
             authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
                             loginRequest.username(), loginRequest.password()));
         } catch (AuthenticationException invalidCredentials) {
+            loginRateLimiter.recordFailure(attemptKey);
             throw new org.springframework.web.server.ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "用户名或密码错误。");
         }
+        loginRateLimiter.reset(attemptKey);
 
         request.getSession(true);
         request.changeSessionId();
@@ -86,6 +100,17 @@ public class AuthController {
         HttpSession session = request.getSession(true);
         session.setMaxInactiveInterval(Math.toIntExact(sessionTimeout.toSeconds()));
         return UserResponse.from((MathHubUserPrincipal) authentication.getPrincipal());
+    }
+
+    private String attemptKey(String username, HttpServletRequest request) {
+        String address = request.getRemoteAddr();
+        if (trustForwardedFor) {
+            String forwarded = request.getHeader("X-Forwarded-For");
+            if (forwarded != null && !forwarded.isBlank()) {
+                address = forwarded.split(",")[0].strip();
+            }
+        }
+        return username.strip().toLowerCase(Locale.ROOT) + "|" + address;
     }
 
     public record LoginRequest(

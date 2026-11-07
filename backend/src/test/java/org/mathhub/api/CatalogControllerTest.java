@@ -1,0 +1,78 @@
+package org.mathhub.api;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.mathhub.auth.JdbcUserDetailsService;
+import org.mathhub.auth.SecurityConfig;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(CatalogController.class)
+@Import({SecurityConfig.class, ApiExceptionHandler.class})
+class CatalogControllerTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    private JdbcUserDetailsService jdbcUserDetailsService;
+
+    @Test
+    void competitionsArePubliclyReadable() throws Exception {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenReturn(List.of());
+
+        mvc.perform(get("/api/v1/competitions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void toolsArePubliclyReadable() throws Exception {
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class))).thenReturn(List.of());
+
+        mvc.perform(get("/api/v1/tools"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void unknownCompetitionReturnsNotFound() throws Exception {
+        when(jdbcTemplate.queryForObject(contains("FROM competitions WHERE slug=?"), any(RowMapper.class), eq("missing")))
+                .thenThrow(new EmptyResultDataAccessException(1));
+
+        mvc.perform(get("/api/v1/competitions/missing"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void competitionItemsArePublicAndFilterable() throws Exception {
+        when(jdbcTemplate.queryForObject(contains("FROM competitions WHERE slug=?"), any(RowMapper.class), eq("cmcm")))
+                .thenReturn(new CatalogController.Competition("cmcm", "全国大学生数学建模竞赛", "组委会", "简介", null));
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(new CatalogController.CompetitionItem(
+                        1L, "problem", "2024 年 C 题：农作物的种植策略", 2024, null, null, null)));
+
+        mvc.perform(get("/api/v1/competitions/cmcm/items").param("year", "2024").param("type", "problem"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].itemType").value("problem"))
+                .andExpect(jsonPath("$[0].year").value(2024));
+    }
+}

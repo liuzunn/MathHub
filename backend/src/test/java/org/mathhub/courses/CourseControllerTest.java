@@ -1,0 +1,139 @@
+package org.mathhub.courses;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import org.mathhub.api.ApiExceptionHandler;
+import org.mathhub.auth.JdbcUserDetailsService;
+import org.mathhub.auth.MathHubUserPrincipal;
+import org.mathhub.auth.SecurityConfig;
+import org.mathhub.web.TestPrincipals;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(CourseController.class)
+@Import({SecurityConfig.class, ApiExceptionHandler.class})
+class CourseControllerTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private CourseService courseService;
+
+    @MockitoBean
+    private CourseMemberService courseMemberService;
+
+    @MockitoBean(name = "courseAuthorization")
+    private CourseAuthorizationService courseAuthorization;
+
+    @MockitoBean
+    private JdbcUserDetailsService jdbcUserDetailsService;
+
+    @BeforeEach
+    void makeSessionRefreshTransparent() {
+        TestPrincipals.stubSessionRefresh(jdbcUserDetailsService);
+    }
+
+    @Test
+    void anonymousCannotListCourses() throws Exception {
+        mvc.perform(get("/api/v1/courses"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void studentReceivesOnlyTheirOwnCourseList() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        when(courseService.listCourses(student)).thenReturn(List.of(
+                new CourseService.CourseView(4L, "MATH101", "数学建模方法与实践", "课程简介", 2L, "published")));
+
+        mvc.perform(get("/api/v1/courses").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].code").value("MATH101"))
+                .andExpect(jsonPath("$[0].ownerId").value(2));
+
+        verify(courseService).listCourses(student);
+    }
+
+    @Test
+    void studentCannotCreateCourse() throws Exception {
+        mvc.perform(post("/api/v1/courses")
+                        .with(user(TestPrincipals.of(7, "student01", "student")))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"MATH102","title":"新建课程"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        verify(courseService, never()).createCourse(any(), any());
+    }
+
+    @Test
+    void teacherCreatesCourse() throws Exception {
+        MathHubUserPrincipal teacher = TestPrincipals.of(2, "teacher01", "teacher");
+        when(courseService.createCourse(any(), eq(teacher))).thenReturn(
+                new CourseService.CourseView(11L, "MATH102", "新建课程", null, 2L, "draft"));
+
+        mvc.perform(post("/api/v1/courses")
+                        .with(user(teacher))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"MATH102","title":"新建课程"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(11))
+                .andExpect(jsonPath("$.status").value("draft"));
+    }
+
+    @Test
+    void courseDetailRejectsStudentOutsideTheCourse() throws Exception {
+        when(courseAuthorization.canReadCourse(any(), eq(9L))).thenReturn(false);
+
+        mvc.perform(get("/api/v1/courses/9").with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+
+        verify(courseService, never()).getCourse(9L);
+    }
+
+    @Test
+    void courseDetailIsServedToAuthorizedMember() throws Exception {
+        when(courseAuthorization.canReadCourse(any(), eq(9L))).thenReturn(true);
+        when(courseService.getCourse(9L)).thenReturn(
+                new CourseService.CourseView(9L, "MATH201", "概率论", null, 2L, "published"));
+
+        mvc.perform(get("/api/v1/courses/9").with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("概率论"));
+    }
+
+    @Test
+    void membersAreOnlyVisibleToCourseManagers() throws Exception {
+        when(courseAuthorization.canManageCourse(any(), eq(9L))).thenReturn(false);
+
+        mvc.perform(get("/api/v1/courses/9/members").with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isForbidden());
+
+        verify(courseMemberService, never()).listMembers(9L);
+    }
+}

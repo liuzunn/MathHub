@@ -72,6 +72,8 @@ public class SecurityConfig {
             ObjectMapper objectMapper) throws Exception {
         http
                 .authenticationProvider(authenticationProvider)
+                // Same-origin framing is required by the in-page resource preview; cross-origin stays blocked.
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.IF_REQUIRED)

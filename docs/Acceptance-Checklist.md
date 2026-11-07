@@ -26,7 +26,7 @@
 | 2.4 | 跨课程关系/资源关联 | ✅ | 跨课程边 → 409；跨课程资源关联在授权层拒绝 |
 | 2.5 | CSRF 与内部服务鉴权 | ✅ | 写请求均校验 `X-XSRF-TOKEN`；缺失/错误 `X-MathHub-Internal-Key` → 401 |
 | 2.6 | 端口暴露面 | ✅ | 生产栈仅 `web:8081` 发布；MySQL(3306)、AI(8000)、backend(8080) 仅在 Docker 网络内 |
-| 2.7 | 响应安全头 | ✅ | `X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` |
+| 2.7 | 响应安全头 | ✅ | `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`（同源预览所需，跨站仍禁止嵌入）、`Referrer-Policy: strict-origin-when-cross-origin` |
 | 2.8 | 日志脱敏 | ✅ | Nginx access log 只记录 `$request_method $uri`（实测不含查询串）；后端不记录密码/密钥，异常日志仅方法+URI+堆栈 |
 | 2.9 | 密钥不入库 | ✅ | `AI_INTERNAL_KEY`、数据库口令只从 `.env`/环境变量读取；`.env` 已 gitignore |
 
@@ -42,15 +42,38 @@
 
 > 以上不含 Ollama 生成耗时（受显存与模型加载影响，单次约 3–40 s）。复现见附录 A。
 
+### 3.1 并发基线（2026-11-07，生产栈，本机）
+
+使用 `node scripts/load-test.mjs`，每个接口固定并发、无失败：
+
+| 场景 | 并发 | 请求数 | p50 | p95 | p99 | 吞吐 | 结果 |
+|---|---|---|---|---|---|---|---|
+| `GET /api/v1/health` | 30 | 600 | 18.1 ms | 28.4 ms | 75.2 ms | 1329.9 req/s | 200×600 |
+| `GET /api/v1/competitions`（含 DB） | 30 | 600 | 16.6 ms | 35.1 ms | 75.5 ms | 1375.9 req/s | 200×600 |
+| 静态 `/`（Nginx） | 20 | 300 | 6.7 ms | 31.3 ms | 39.4 ms | 1559.2 req/s | 200×300 |
+
+> 未包含 Ollama 生成；AI 问答为单并发（受显存限制），并发指标只覆盖业务与静态接口。
+
+### 3.2 首屏实测（生产栈 8081，Playwright Chromium，3 次取中位数）
+
+| 视口 | TTFB | FCP | LCP | DOMContentLoaded | load | 传输量 |
+|---|---|---|---|---|---|---|
+| 1440×900 | 315 ms | 432 ms | 432 ms | 343 ms | 402 ms | 88 KB / 4 请求 |
+| 768×1024 | 314 ms | 428 ms | 428 ms | 340 ms | 396 ms | 88 KB / 4 请求 |
+| 390×844 | 307 ms | 412 ms | 412 ms | 335 ms | 386 ms | 88 KB / 4 请求 |
+
+首屏 LCP 约 0.42 s，低于 3 s 目标；生产构建已拆分路由 chunk，首页只加载入口包。
+
 ## 4. 测试覆盖
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **29 例通过**（认证 1、课程授权 5、图谱授权 5、图谱服务 7、资源失败/重试 6、课程成员 5） |
+| 后端单测 | `cd backend; mvn test` | **76 例通过**（2026-11-07 复跑；新增 controller 集成测试 41 例，覆盖安全过滤链、方法级授权、CSRF、校验与错误结构） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
-| 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过（62 modules） |
+| 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过 |
 | 生产镜像 | `docker compose -f docker-compose.prod.yml build` | backend / web / ai-service 全部构建成功 |
 | 生产栈冒烟 | `docker compose -f docker-compose.prod.yml up -d` | 4 容器 healthy/running；`/api/v1/health` 200 |
+| 并发压测 | `node scripts/load-test.mjs ...` | 见 3.1，600 请求 0 失败 |
 
 ## 5. 备份与恢复演练
 
@@ -68,9 +91,9 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| HTTPS | ⏳ 待部署 | 本地为 HTTP；公网需前置 HTTPS（域名/证书），并设 `SESSION_COOKIE_SECURE=true` |
+| HTTPS | ⏳ 示例就绪，待域名/证书 | 已提供 `docs/examples/nginx-https.conf.example`；公网部署需设置 `SESSION_COOKIE_SECURE=true`、`WEB_BIND=127.0.0.1`、`AUTH_TRUST_FORWARDED_FOR=true`，见 Deployment 9.3 |
 | 公网反向代理 | ⏳ 待部署 | 见 `docs/Deployment.md`；MySQL/AI 不暴露公网 |
-| 并发压测 | ⏳ 待压测 | 本清单为单机串行基线；并发与显存上限需按实际学生数评估 |
+| 并发压测 | ✅ 本机基线 | 2026-11-07 生产栈 30 并发、600 请求，p95 ≤ 35 ms，0 失败（见 3.1）；真实学生规模仍需按机器与模型显存评估 |
 | OCR / 扫描版 PDF | ❌ 不支持 | 实施文档已声明；扫描件需先 OCR |
 | 知识图谱自由画布编辑 | ❌ 本期不含 | Phase 7 用表单维护，自由画布留待后续 |
 | Neo4j / Redis / 统一认证 | ❌ 本期不含 | 实施文档列为可选第二阶段 |
@@ -117,6 +140,78 @@
 
 - `GET /api/v1/resources/{id}` 曾因 `ResourceAuthorizationService` 的 EXISTS 子查询少一个右括号返回 500（课程详情/资源详情不可用）；已修复并在本次课程详情与失败重试流程中复验通过。
 
+
+## 9. 本轮补齐与收尾（2026-11-07）
+
+### 9.1 功能补齐（P0/P1）
+
+| 项目 | 结果 | 证据 / 说明 |
+|---|---|---|
+| 管理员审计查询 | ✅ | `GET /api/v1/admin/audit?page=&size=&action=&targetType=` 200，返回 `items,total,page,size`；`/admin` 新增「审计日志」页签，支持操作类型、对象类型与分页；页面见 `admin-audit-1440.png` |
+| 管理员账号管理 | ✅ | 停用/启用、角色调整、密码重置三个接口；停用与移除自身管理员角色会返回 409；审计写入 `user.created` / `user.status.*` / `user.roles.updated` / `user.password.reset`；实测停用 `audit-temp` 后列表变「已停用」，审计页出现「停用账号」 |
+| 竞赛赛题/论文条目 | ✅ | 新增 `V4__competition_items_seed.sql`（10 个赛事共 22 条）与 `GET /api/v1/competitions/{slug}/items?year=&type=`；详情页展示年份与类型筛选，实测 `2024` 过滤 8→3、再选「优秀论文」→1 |
+| 登录限速 | ✅ | 同一「用户名+来源」连续 5 次失败后返回 429 + `Retry-After`；第 6 次不再校验密码。实测第 6 次提示“登录尝试过于频繁，请在 247 秒后重试。” |
+| 登录密码可见 | ✅ | 密码框右侧「显示/隐藏」按钮，`aria-pressed` 与 `aria-label` 同步；标签改为 `for/id` 关联，避免按钮被读成密码标签 |
+| 资源拖拽/筛选/二次确认 | ✅ | 上传区支持拖放并校验扩展名与 50 MB 上限；状态筛选 + 标题搜索；发布/撤回改为自定义确认弹窗。实测撤回弹窗出现、取消后资源仍为「已发布」 |
+| 资源在线预览 | ✅ | `GET /api/v1/resources/{id}/preview` 对 PDF/PNG/JPEG/WebP 返回 `inline`、`nosniff`、`SAMEORIGIN`；其它格式 415。课程详情与资源管理页均可打开预览弹窗 |
+| AI 建议问题与清空会话 | ✅ | 助手页 4 条建议问题、空状态引导；`DELETE /api/v1/chat/sessions/{id}` 级联清理引用/反馈/消息并校验归属；实测新建→清空后会话数归零并回到欢迎态 |
+| 教师反馈概览 | ✅ | `GET /api/v1/teacher/feedback` 按“回答引用了哪些课程资料”归属课程；教师工作台展示有用率、回答数、按课程统计与近期低分反馈。实测 3 条回答、1 条评价、有用率 100% |
+| 会话标题 | ✅ | 首问后服务端把「新对话」更新为问题前 40 字；旧会话不回填 |
+
+### 9.2 测试与回归
+
+- `cd backend; mvn test`：**76 例通过，0 失败**。本轮新增 47 例：Admin 12、Course 7、Resource 8、Chat 7、Catalog 4、Audit 2、Auth 2、LoginRateLimiter 3、TeacherFeedback 2。
+- 集成测试使用 `@WebMvcTest` + 真实 `SecurityConfig` 过滤链，覆盖：匿名 401 JSON、角色 403、方法级 `@PreAuthorize`、CSRF 缺失 403、Bean Validation 400、`Retry-After` 429、资源预览 415/200 与下载 `attachment`。
+- `cd frontend; npm run build`：`vue-tsc` 与 Vite 构建通过。
+- 交互回归（Playwright，10/10 通过）：撤回确认与取消、竞赛双筛选、建议问题、新建/清空会话、管理员停用、审计记录、登录限速。
+
+### 9.3 逐页设计审计（390 / 768 / 1440）
+
+对 15 个页面 × 3 档宽度截图，并用脚本检测文档级横向溢出与越界元素；首页工具跑马灯属于刻意横向滚动，不计为缺陷。修复项：
+
+| 问题 | 修复 |
+|---|---|
+| ≤960px 时 Hero 左右内边距被覆盖为 0，文字贴边似被裁切 | 960/760/480 三档分别恢复 30/22/18px 内边距 |
+| ≤600px 主导航被 `display:none` 隐藏，移动端无法进入课程/竞赛/工具 | 改为单行横向滚动导航，保留键盘可达 |
+| 工具分类按钮在窄屏被压成两行、单字换行 | `flex-wrap:nowrap` + 横向滚动 + `white-space:nowrap` |
+| 管理员页 390px 出现 560px 横向溢出 | 网格列改 `minmax(0,1fr)`，表格在小屏转为卡片式行，操作按钮完整可见 |
+| 资源元信息直接展示长 MIME 串并换行 | 改为 PDF / Word / PowerPoint 友好标签，原始 MIME 放入 `title` |
+| 登录页「显示密码」按钮嵌在 `label` 内，读屏名称冲突且自动化无法定位 | 拆分为 `label[for]` + 独立按钮 |
+| 预览 iframe 被 `X-Frame-Options: DENY` 阻止 | 后端与 Nginx 改为 `SAMEORIGIN`，仅允许同源嵌入 |
+| 回答中的 Markdown/LaTeX 原样显示 | 调整生成提示词为纯文本回答，禁止 Markdown 与 LaTeX 定界符 |
+
+截图归档于 `docs/screenshots/`：`home-1440/768/390`、`login-1440`、`competitions-1440`、`competition-detail-1440`、`competition-filters-1440`、`course-detail-1440`、`resource-manager-1440`、`resource-preview-1280`、`resource-confirm-1440`、`assistant-conversation-1440`、`assistant-390`、`teacher-feedback-1440`、`admin-users-1440/390`、`admin-audit-1440`、`knowledge-graph-1440`、`student-dashboard-1440`。
+
+### 9.4 部署收尾
+
+| 项目 | 结果 |
+|---|---|
+| HTTPS 示例 | 新增 `docs/examples/nginx-https.conf.example`：80→443、HSTS、登录限流、`X-Forwarded-For` 覆盖、`WEB_BIND=127.0.0.1` 说明；未用真实域名/证书实机验证 |
+| 每日备份计划任务 | 已注册 `MathHub Daily Backup`（当前用户、每天 02:30、保留 14 天），手动触发 4 次均 `LastTaskResult=0`；`D:\MathHubBackups\backup.log` 记录开始/成功/清理完成 |
+| 备份清理 | `scripts/prune-backups.ps1` 默认预演，仅匹配 `yyyyMMdd-HHmmss` 目录，`-Apply` 才删除 |
+| 日志轮转 | 4 个生产容器统一 `json-file`，`max-size=20m`、`max-file=5`；Nginx access/error 改输出到 stdout/stderr，`docker logs` 可见且仍只记录 `$uri`（无查询串） |
+| 并发实测 | 30 并发、600 请求：health p95 28.4 ms、competitions p95 35.1 ms，0 失败；静态资源 20 并发 p95 31.3 ms |
+| 首屏实测 | 1440/768/390 三档 LCP 432/428/412 ms，load ≤ 402 ms，88 KB/4 请求 |
+
+### 9.5 现场复验命令与结果（2026-11-07）
+
+| 检查 | 结果 |
+|---|---|
+| `cd backend; mvn test` | 76 例通过 |
+| `cd frontend; npm run build` | 通过 |
+| `docker compose -f docker-compose.prod.yml up -d --build` | 4 容器启动，backend/mysql/web healthy |
+| `curl -I http://localhost:8081/` | 200，`X-Frame-Options: SAMEORIGIN`、`X-Content-Type-Options: nosniff` |
+| `GET /api/v1/competitions/cmcm/items` | 200，8 条（全站 22 条） |
+| `GET /api/v1/resources/6/preview` | 200，`Content-Type: application/pdf`、`Content-Disposition: inline`、`SAMEORIGIN` |
+| `Start-ScheduledTask "MathHub Daily Backup"` | `LastTaskResult=0`，生成 `mathhub.sql`、`uploads.tgz`、`chroma.tgz`、`manifest.json` |
+| 登录限速 | 第 6 次 429，提示含剩余秒数 |
+| Playwright 交互脚本 | 10/10 通过 |
+
+### 9.6 结论与边界
+
+- 本轮 P0/P1 功能全部关闭，原有 MVP 闭环（登录/授权、资源生命周期、RAG 引用、图谱、备份恢复）回归通过，**验收结论维持通过**。
+- 边界：① HTTPS 仅提供配置样例，未用公网域名与证书实跑；② 无头 Chromium 不渲染 PDF 页面内容，预览只验证到 iframe 加载、内联响应头与查看器壳层，真实浏览器需人工复核；③ 登录限速为单实例内存计数，扩容多实例需换共享存储；④ 备份任务注册为当前用户级，只在登录会话中运行，且依赖 Docker Desktop 已启动；⑤ 竞赛条目为目录数据，暂无附件资源；⑥ 审计日志按时间倒序分页，未做全文检索。
+- 演示账号（开发库）：`audit-teacher`（教师）、`audit-student`（学生）；`audit-temp` 已停用，用于账号管理验证；验证用临时管理员 `audit-admin` 已在验收结束后停用，日常管理请使用原有管理员账号。
 
 ## 附录 A：复现命令
 

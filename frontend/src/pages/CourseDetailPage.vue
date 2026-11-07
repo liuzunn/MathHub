@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
+import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
 
 type Me = { id: number; username: string; displayName: string; roles: string[] }
 type Course = { id: number; code: string; title: string; description: string | null; ownerId: number; status: string }
@@ -37,6 +39,7 @@ const selectedUserId = ref('')
 const selectedRole = ref<'student' | 'teacher'>('student')
 const adding = ref(false)
 const removingId = ref<number | null>(null)
+const previewTarget = ref<PreviewTarget | null>(null)
 
 const statusLabels: Record<string, string> = {
   published: '已发布',
@@ -67,6 +70,20 @@ const roleOptions = computed<Array<'student' | 'teacher'>>(() => {
 
 function statusLabel(value: string) {
   return statusLabels[value] ?? value
+}
+function canPreview(item: Resource) {
+  return isPreviewable(item.mimeType)
+}
+function mimeLabel(mime: string | null) {
+  if (!mime) return '文件'
+  if (mime === 'application/pdf') return 'PDF'
+  if (mime.includes('wordprocessingml')) return 'Word'
+  if (mime.includes('presentationml')) return 'PowerPoint'
+  if (mime.startsWith('image/')) return mime.slice(6).toUpperCase()
+  return mime.split('/').pop()?.toUpperCase() ?? mime
+}
+function openPreview(item: Resource) {
+  previewTarget.value = { id: item.id, title: item.title, mimeType: item.mimeType }
 }
 function memberRoleLabel(value: string) {
   return value === 'teacher' ? '教师' : '学生'
@@ -317,14 +334,17 @@ watch(selectedUserId, () => {
                   <span class="type">{{ item.resourceType ? item.resourceType.toUpperCase() : 'FILE' }}</span>
                   <span class="badge" :class="item.status">{{ statusLabel(item.status) }}</span>
                 </div>
-                <small>
+                <small :title="item.mimeType || ''">
                   {{ formatSize(item.sizeBytes) }}
-                  <template v-if="item.mimeType"> · {{ item.mimeType }}</template>
+                  · {{ mimeLabel(item.mimeType) }}
                   <template v-if="item.createdAt"> · {{ formatDate(item.createdAt) }}</template>
                   <template v-if="item.visibility === 'public'"> · 公开</template>
                 </small>
               </div>
-              <a class="download" :href="'/api/v1/resources/' + item.id + '/download'">下载</a>
+              <div class="resource-actions">
+                <button v-if="canPreview(item)" class="preview" type="button" @click="openPreview(item)">在线预览</button>
+                <a class="download" :href="'/api/v1/resources/' + item.id + '/download'">下载</a>
+              </div>
             </li>
           </ul>
           <p v-else class="empty">这门课程还没有可查看的资料。已发布的学习资料会显示在这里。</p>
@@ -379,6 +399,7 @@ watch(selectedUserId, () => {
         </section>
       </template>
     </main>
+    <ResourcePreviewDialog :resource="previewTarget" @close="previewTarget = null" />
   </div>
 </template>
 
@@ -424,6 +445,9 @@ watch(selectedUserId, () => {
 .resource-title strong{font-size:var(--mh-text-lg,14px);color:var(--mh-ink,#202238);word-break:break-word}
 .type{font-size:10px;letter-spacing:.1em;color:var(--mh-accent-ink,#8178ca)}
 .resource-main small{display:block;margin-top:5px;color:var(--mh-muted,#9a9aac);font-size:11px;line-height:1.5}
+.resource-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.preview{padding:7px 12px;border:1px solid var(--mh-line,#e4e2f0);border-radius:var(--mh-radius-xs,8px);background:var(--mh-surface,#fff);color:var(--mh-accent,#6d64c8);font:inherit;font-size:12px;cursor:pointer}
+.preview:hover{background:var(--mh-accent-soft,#f1efff);border-color:var(--mh-accent,#6d64c8)}
 .download{flex-shrink:0;padding:7px 12px;border:1px solid var(--mh-line,#e4e2f0);border-radius:var(--mh-radius-xs,8px);color:var(--mh-accent,#6d64c8);text-decoration:none;font-size:12px}
 .download:hover{background:var(--mh-accent-soft,#f1efff)}
 .add-member{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 16px;padding:14px;background:var(--mh-fog,#f8f9fc);border:1px solid var(--mh-line,#ececf3);border-radius:var(--mh-radius-sm,10px)}
@@ -456,7 +480,8 @@ watch(selectedUserId, () => {
   .course-page{padding:20px 16px 56px}
   .course-hero,.panel{padding:18px}
   .resource-list li{flex-direction:column;align-items:flex-start;gap:10px}
-  .download{width:100%;text-align:center;box-sizing:border-box}
+  .resource-actions{width:100%}
+  .download{flex:1;text-align:center;box-sizing:border-box}
   .add-member{flex-direction:column;align-items:stretch}
   .add-member select{min-width:0;width:100%}
   .add-member .primary{width:100%}

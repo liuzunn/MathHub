@@ -32,9 +32,21 @@ public class ChatService {
         return new ConversationView(session,messages);
     }
     @Transactional
+    public void delete(long id, MathHubUserPrincipal user) {
+        session(id, user.getId());
+        jdbc.update("DELETE FROM message_citations WHERE message_id IN (SELECT id FROM chat_messages WHERE session_id = ?)", id);
+        jdbc.update("DELETE FROM message_feedback WHERE message_id IN (SELECT id FROM chat_messages WHERE session_id = ?)", id);
+        jdbc.update("DELETE FROM chat_messages WHERE session_id = ?", id);
+        jdbc.update("DELETE FROM chat_sessions WHERE id = ? AND user_id = ?", id, user.getId());
+    }
+    @Transactional
     public AnswerView ask(long sessionId,String question,MathHubUserPrincipal user){
         session(sessionId,user.getId());
-        jdbc.update("INSERT INTO chat_messages(session_id,role,content) VALUES(?,'user',?)",sessionId,question.strip());
+        String trimmedQuestion=question.strip();
+        jdbc.update("INSERT INTO chat_messages(session_id,role,content) VALUES(?,'user',?)",sessionId,trimmedQuestion);
+        // Give a freshly created session a meaningful title derived from its first question.
+        jdbc.update("UPDATE chat_sessions SET title=? WHERE id=? AND (title IS NULL OR title='新对话')",
+                trimmedQuestion.substring(0,Math.min(40,trimmedQuestion.length())),sessionId);
         long userMessage=jdbc.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
         List<Long> allowed=allowedResources(user);
         List<Map<?,?>> hits=new ArrayList<>();

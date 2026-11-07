@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
+import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
 
 type Competition = {
   slug: string
@@ -10,18 +12,57 @@ type Competition = {
   summary: string | null
   officialUrl: string | null
 }
+type CompetitionItem = {
+  id: number
+  itemType: string
+  title: string
+  year: number | null
+  resourceId: number | null
+  resourceTitle: string | null
+  mimeType: string | null
+}
 
 const route = useRoute()
 const competition = ref<Competition | null>(null)
+const items = ref<CompetitionItem[]>([])
 const loading = ref(true)
 const missing = ref(false)
 const error = ref('')
+const itemsLoading = ref(false)
+const itemsError = ref('')
+const selectedYear = ref<number | null>(null)
+const selectedType = ref('')
+const previewTarget = ref<PreviewTarget | null>(null)
+
+const typeLabels: Record<string, string> = { problem: '赛题', paper: '优秀论文', dataset: '数据集' }
+const availableYears = computed(() => {
+  const years = new Set<number>()
+  for (const item of items.value) if (item.year) years.add(item.year)
+  return [...years].sort((left, right) => right - left)
+})
+const availableTypes = computed(() => {
+  const types = new Set<string>()
+  for (const item of items.value) types.add(item.itemType)
+  return [...types]
+})
+const filteredItems = computed(() =>
+  items.value.filter((item) =>
+    (selectedYear.value === null || item.year === selectedYear.value)
+    && (!selectedType.value || item.itemType === selectedType.value)),
+)
+
+function typeLabel(value: string) {
+  return typeLabels[value] ?? value
+}
 
 async function load() {
   loading.value = true
   error.value = ''
   missing.value = false
   competition.value = null
+  items.value = []
+  selectedYear.value = null
+  selectedType.value = ''
   try {
     const slug = encodeURIComponent(String(route.params.slug))
     const response = await fetch('/api/v1/competitions/' + slug, { credentials: 'include' })
@@ -31,11 +72,42 @@ async function load() {
     }
     if (!response.ok) throw new Error('赛事信息加载失败，请稍后重试。')
     competition.value = await response.json() as Competition
+    await loadItems()
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '赛事信息加载失败。'
   } finally {
     loading.value = false
   }
+}
+
+async function loadItems() {
+  itemsLoading.value = true
+  itemsError.value = ''
+  try {
+    const slug = encodeURIComponent(String(route.params.slug))
+    const response = await fetch('/api/v1/competitions/' + slug + '/items', { credentials: 'include' })
+    if (response.status === 404) {
+      items.value = []
+      return
+    }
+    if (!response.ok) throw new Error('赛题与论文条目加载失败。')
+    items.value = await response.json() as CompetitionItem[]
+  } catch (cause) {
+    items.value = []
+    itemsError.value = cause instanceof Error ? cause.message : '赛题与论文条目加载失败。'
+  } finally {
+    itemsLoading.value = false
+  }
+}
+
+function preview(item: CompetitionItem) {
+  if (!item.resourceId) return
+  previewTarget.value = { id: item.resourceId, title: item.resourceTitle || item.title, mimeType: item.mimeType }
+}
+
+function resetFilters() {
+  selectedYear.value = null
+  selectedType.value = ''
 }
 
 watch(() => route.params.slug, load, { immediate: true })
@@ -85,6 +157,77 @@ watch(() => route.params.slug, load, { immediate: true })
           <p>{{ competition.summary || '主办方暂未提供赛事简介。' }}</p>
         </section>
 
+        <section class="panel catalogue" aria-labelledby="catalogue-title">
+          <header class="catalogue-head">
+            <div>
+              <h2 id="catalogue-title">赛题与论文</h2>
+              <p class="catalogue-sub">按年份与类型筛选；带附件的条目可在平台内预览或下载。</p>
+            </div>
+            <span class="catalogue-count">{{ filteredItems.length }} / {{ items.length }} 条</span>
+          </header>
+
+          <div v-if="items.length" class="filters">
+            <div class="filter-row" role="group" aria-label="按年份筛选">
+              <span class="filter-label">年份</span>
+              <button type="button" class="filter-chip" :class="{ active: selectedYear === null }" @click="selectedYear = null">全部</button>
+              <button
+                v-for="year in availableYears"
+                :key="year"
+                type="button"
+                class="filter-chip"
+                :class="{ active: selectedYear === year }"
+                @click="selectedYear = year"
+              >{{ year }}</button>
+            </div>
+            <div class="filter-row" role="group" aria-label="按类型筛选">
+              <span class="filter-label">类型</span>
+              <button type="button" class="filter-chip" :class="{ active: !selectedType }" @click="selectedType = ''">全部</button>
+              <button
+                v-for="type in availableTypes"
+                :key="type"
+                type="button"
+                class="filter-chip"
+                :class="{ active: selectedType === type }"
+                @click="selectedType = type"
+              >{{ typeLabel(type) }}</button>
+            </div>
+          </div>
+
+          <p v-if="itemsLoading" class="muted" role="status">正在加载赛题与论文条目…</p>
+          <p v-else-if="itemsError" class="inline-error" role="alert">
+            {{ itemsError }}
+            <button type="button" @click="loadItems">重试</button>
+          </p>
+          <p v-else-if="!items.length" class="empty">该赛事暂未收录赛题或论文条目。</p>
+          <ul v-else-if="filteredItems.length" class="catalogue-list">
+            <li v-for="item in filteredItems" :key="item.id" class="catalogue-item">
+              <span class="year-badge">{{ item.year || '—' }}</span>
+              <div class="catalogue-main">
+                <strong>{{ item.title }}</strong>
+                <small>
+                  {{ typeLabel(item.itemType) }}
+                  <template v-if="item.resourceTitle"> · 附件：{{ item.resourceTitle }}</template>
+                  <template v-else> · 目录条目，暂无附件</template>
+                </small>
+              </div>
+              <div class="catalogue-actions">
+                <button
+                  v-if="item.resourceId && isPreviewable(item.mimeType)"
+                  type="button"
+                  class="link-action"
+                  @click="preview(item)"
+                >预览</button>
+                <a v-if="item.resourceId" :href="'/api/v1/resources/' + item.resourceId + '/download'">下载</a>
+                <span v-else class="pending">待上传</span>
+              </div>
+            </li>
+          </ul>
+          <p v-else class="empty">
+            当前筛选条件下没有条目。
+            <button type="button" class="inline-reset" @click="resetFilters">清除筛选</button>
+          </p>
+        </section>
+
         <section class="panel official">
           <div>
             <h2>官方网站</h2>
@@ -95,6 +238,7 @@ watch(() => route.params.slug, load, { immediate: true })
         </section>
       </template>
     </main>
+    <ResourcePreviewDialog :resource="previewTarget" @close="previewTarget = null" />
   </div>
 </template>
 
@@ -122,6 +266,31 @@ watch(() => route.params.slug, load, { immediate: true })
 .panel{margin-top:18px;padding:20px 22px;background:var(--mh-surface,#fff);border:1px solid var(--mh-line,#ececf3);border-radius:var(--mh-radius-md,14px)}
 .panel h2{margin:0 0 10px;font-size:16px}
 .panel p{margin:0;color:var(--mh-ink-soft,#55566a);font-size:13px;line-height:1.85}
+.catalogue-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.catalogue-head h2{margin:0}
+.catalogue-sub{margin:4px 0 0!important;color:var(--mh-muted,#85889b)!important;font-size:12px!important}
+.catalogue-count{flex-shrink:0;font-size:12px;color:var(--mh-muted,#85889b)}
+.filters{display:grid;gap:10px;margin:16px 0 8px;padding:12px 14px;background:var(--mh-fog,#f8f9fc);border:1px solid var(--mh-line,#ececf3);border-radius:var(--mh-radius-sm,10px)}
+.filter-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.filter-label{font-size:11px;color:var(--mh-muted,#85889b);min-width:28px}
+.filter-chip{padding:5px 11px;border:1px solid var(--mh-line,#e4e4ed);border-radius:var(--mh-radius-pill,999px);background:var(--mh-surface,#fff);color:var(--mh-ink-soft,#55566a);font:inherit;font-size:12px;cursor:pointer}
+.filter-chip:hover{border-color:var(--mh-accent,#6d64c8);color:var(--mh-accent,#6d64c8)}
+.filter-chip.active{border-color:#c9c2f2;background:var(--mh-accent-soft,#f1efff);color:var(--mh-accent-ink,#5e56bb)}
+.catalogue-list{list-style:none;margin:8px 0 0;padding:0}
+.catalogue-item{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid #f1f0f7}
+.catalogue-item:first-child{border-top:0}
+.year-badge{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-width:46px;padding:4px 8px;border-radius:6px;background:var(--mh-fog,#f1f3f9);color:var(--mh-ink-soft,#55566a);font-size:11px;letter-spacing:.04em}
+.catalogue-main{min-width:0;flex:1}
+.catalogue-main strong{display:block;font-size:13px;color:var(--mh-ink,#202238);line-height:1.5;word-break:break-word}
+.catalogue-main small{display:block;margin-top:4px;color:var(--mh-muted,#85889b);font-size:11px}
+.catalogue-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.catalogue-actions a,.link-action{color:var(--mh-accent,#6d64c8);font-size:12px;text-decoration:none;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.catalogue-actions a:hover,.link-action:hover{text-decoration:underline}
+.pending{font-size:11px;color:var(--mh-muted,#9a9aac)}
+.muted{color:var(--mh-muted,#85889b);font-size:13px}
+.empty{margin:10px 0 0;padding:14px;border:1px dashed var(--mh-line,#e3e1ee);border-radius:var(--mh-radius-xs,8px);color:var(--mh-muted,#85889b);font-size:13px}
+.inline-error{display:flex;align-items:center;gap:10px;color:var(--mh-error-fg,#b33c4a);font-size:13px}
+.inline-error button,.inline-reset{border:0;background:transparent;color:var(--mh-accent,#6d64c8);font-size:13px;cursor:pointer;padding:0;font-family:inherit}
 .official{display:flex;justify-content:space-between;align-items:center;gap:20px}
 .official p{color:var(--mh-muted,#85889b);font-size:12px;margin-top:4px}
 .hint{font-size:12px;color:var(--mh-muted,#85889b)}
@@ -131,5 +300,8 @@ watch(() => route.params.slug, load, { immediate: true })
   .hero-badge{display:none}
   .official{flex-direction:column;align-items:flex-start}
   .state-card{padding:28px 20px}
+  .catalogue-head{flex-direction:column;gap:6px}
+  .catalogue-item{flex-wrap:wrap;gap:10px}
+  .catalogue-actions{width:100%;padding-left:60px}
 }
 </style>

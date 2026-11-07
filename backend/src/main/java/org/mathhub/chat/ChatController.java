@@ -22,6 +22,9 @@ public class ChatController {
     public List<ChatService.SessionView> list(Authentication auth){return service.list(user(auth));}
     @GetMapping("/sessions/{id}")
     public ChatService.ConversationView get(@PathVariable long id,Authentication auth){return service.get(id,user(auth));}
+    @DeleteMapping("/sessions/{id}")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable long id,Authentication auth){service.delete(id,user(auth));}
     @PostMapping("/sessions/{id}/messages")
     public ChatService.AnswerView ask(@PathVariable long id,@Valid @RequestBody AskRequest request,Authentication auth){return service.ask(id,request.content(),user(auth));}
     @PostMapping("/messages/{id}/feedback")

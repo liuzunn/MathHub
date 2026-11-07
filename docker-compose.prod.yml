@@ -1,10 +1,17 @@
 name: mathhub-prod
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
 services:
   mysql:
     image: mysql:8.4
     container_name: mathhub-prod-mysql
     restart: unless-stopped
+    logging: *default-logging
     environment:
       MYSQL_DATABASE: mathhub
       MYSQL_USER: ${DATABASE_USERNAME:-mathhub}
@@ -24,6 +31,7 @@ services:
     build: ./ai-service
     container_name: mathhub-prod-ai-service
     restart: unless-stopped
+    logging: *default-logging
     environment:
       AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:-}
       CHROMA_PATH: /data/chroma
@@ -39,6 +47,7 @@ services:
     build: ./backend
     container_name: mathhub-prod-backend
     restart: unless-stopped
+    logging: *default-logging
     environment:
       DATABASE_URL: jdbc:mysql://mysql:3306/mathhub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC
       DATABASE_USERNAME: ${DATABASE_USERNAME:-mathhub}
@@ -47,6 +56,10 @@ services:
       AI_INTERNAL_KEY: ${AI_INTERNAL_KEY:-}
       UPLOAD_STORAGE_PATH: /data/uploads
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      AUTH_TRUST_FORWARDED_FOR: ${AUTH_TRUST_FORWARDED_FOR:-false}
+      AUTH_LOGIN_MAX_ATTEMPTS: ${AUTH_LOGIN_MAX_ATTEMPTS:-5}
+      AUTH_LOGIN_WINDOW: ${AUTH_LOGIN_WINDOW:-PT10M}
+      AUTH_LOGIN_BLOCK: ${AUTH_LOGIN_BLOCK:-PT5M}
       AUTH_BOOTSTRAP_ADMIN_ENABLED: ${AUTH_BOOTSTRAP_ADMIN_ENABLED:-false}
       AUTH_BOOTSTRAP_ADMIN_USERNAME: ${AUTH_BOOTSTRAP_ADMIN_USERNAME:-}
       AUTH_BOOTSTRAP_ADMIN_PASSWORD: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-}
@@ -63,8 +76,9 @@ services:
     build: ./frontend
     container_name: mathhub-prod-web
     restart: unless-stopped
+    logging: *default-logging
     ports:
-      - "${WEB_PORT:-8081}:80"
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8081}:80"
     depends_on:
       backend:
         condition: service_started

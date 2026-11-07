@@ -1,4 +1,4 @@
-# MathHub 生产部署与运维手册（Phase 8）
+# MathHub 生产部署与运维手册（Phase 8，2026-11 运维增补）
 
 适用对象：毕设作者、答辩演示操作者、指导教师验收。
 适用环境：Windows 10/11 + Docker Desktop（WSL2 后端）单机部署。
@@ -80,6 +80,9 @@ ollama list
 | OLLAMA_CHAT_MODEL | 对话模型名，需与宿主已拉取模型一致 | qwen2.5:7b | 建议显式设置 |
 | WEB_PORT | web 容器发布到宿主机的端口 | 8081 | 可选（默认 8081） |
 | SESSION_COOKIE_SECURE | 会话 Cookie 是否仅 HTTPS 发送 | 本机 HTTP 演示为 false；HTTPS 部署为 true | 可选（默认 false） |
+| AUTH_TRUST_FORWARDED_FOR | 是否信任 `X-Forwarded-For` 作为登录限速来源 | HTTPS 反向代理覆盖该头时为 true；直连时 false | 可选（默认 false） |
+| AUTH_LOGIN_MAX_ATTEMPTS / WINDOW / BLOCK | 登录失败限速：阈值 / 统计窗口 / 锁定时间 | 5 / PT10M / PT5M | 可选（有默认值） |
+| WEB_BIND | web 端口绑定的宿主地址 | 本机演示 0.0.0.0；HTTPS 前置代理时 127.0.0.1 | 可选（默认 0.0.0.0） |
 | UPLOAD_STORAGE_PATH | 本地开发的资源存储目录 | ./var/uploads | 生产不需要（compose 固定为 /data/uploads） |
 | UPLOAD_MAX_FILE_BYTES | 本地开发的单文件大小上限（字节） | 52428800 | 生产不需要（compose 使用后端默认 50 MB） |
 
@@ -238,22 +241,51 @@ docker compose -f docker-compose.prod.yml logs -f --tail=200 backend
 
 建议用 Windows 计划任务每日凌晨执行一次备份，并至少保留 7 份日常备份与 4 份周备份，其中一份放在另一块磁盘或移动介质。
 
+仓库已提供三段式脚本，避免把一长串命令写进计划任务：
+
+| 脚本 | 作用 |
+|---|---|
+| `scripts/backup.ps1` | 单次备份（MySQL + uploads + Chroma + manifest） |
+| `scripts/prune-backups.ps1` | 清理过期备份；默认只预演，`-Apply` 才删除 |
+| `scripts/daily-backup.ps1` | 供计划任务调用：备份 → 清理 → 追加 `backup.log` |
+| `scripts/register-backup-task.ps1` | 注册/注销计划任务 |
+
+首次注册（二选一）：
+
 ```powershell
-# 以管理员身份执行：每天 02:00 运行备份脚本
-schtasks /Create /TN "MathHub Daily Backup" /SC DAILY /ST 02:00 /RL HIGHEST /TR 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\Codex\Projects\MathHub\scripts\backup.ps1" -BackupRoot "D:\MathHubBackups"'
+# 有管理员权限：每天 02:30，最高权限运行
+.\scripts\register-backup-task.ps1 -BackupRoot "D:\MathHubBackups" -KeepDays 14
+
+# 没有管理员权限：注册为当前用户任务，只在该账号登录时运行
+.\scripts\register-backup-task.ps1 -CurrentUser -BackupRoot "D:\MathHubBackups" -KeepDays 14
 ```
 
-保留策略示例（只保留最近 7 天，周备份请另行复制到其他磁盘）：
+立即验证一次并查看结果：
 
 ```powershell
-$BackupRoot = "D:\MathHubBackups"
-$cutoff = (Get-Date).AddDays(-7)
-Get-ChildItem -LiteralPath $BackupRoot -Directory |
-    Where-Object { $_.CreationTime -lt $cutoff } |
-    Remove-Item -Recurse -Force
+Start-ScheduledTask -TaskName "MathHub Daily Backup"
+Get-ScheduledTaskInfo -TaskName "MathHub Daily Backup"   # LastTaskResult 应为 0
+Get-Content "D:\MathHubBackups\backup.log" -Tail 20 -Encoding UTF8
 ```
 
-注意：计划任务运行时 Docker Desktop 必须已启动，建议把 Docker Desktop 设为开机自启，或将任务安排在日常登录之后。备份期间尽量避免教师上传/删除文件，以免卷内容与数据库元数据短暂不一致。
+清理旧备份前先预演，确认列表无误再加 `-Apply`：
+
+```powershell
+.\scripts\prune-backups.ps1 -BackupRoot "D:\MathHubBackups" -KeepDays 14
+.\scripts\prune-backups.ps1 -BackupRoot "D:\MathHubBackups" -KeepDays 14 -Apply
+```
+
+注销任务：
+
+```powershell
+.\scripts\register-backup-task.ps1 -Unregister
+```
+
+注意：
+
+- 计划任务运行时 Docker Desktop 必须已启动，建议把 Docker Desktop 设为开机自启，并将任务安排在日常登录之后。
+- 备份期间尽量避免教师上传/删除文件，以免卷内容与数据库元数据短暂不一致。
+- `backup.log` 超过 5 MB 会自动改名为 `backup.log.1`；日志本身不含密码，但 manifest 含容器名与卷名，按内部资料保管。
 
 ### 8.4 恢复演练（答辩可演示）
 
@@ -318,7 +350,8 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend ai-service
 - Nginx 访问日志只记录客户端地址、请求方法、$uri、状态码等，不记录查询串与请求体（见 `frontend/nginx.conf`）；因此不要把密码、令牌等敏感信息放在 URL 查询参数里。
 - 后端业务代码不输出密码、会话 Cookie 与 AI_INTERNAL_KEY；排查问题时不要临时打开打印请求体的 DEBUG 日志，也不要把 .env 内容贴进日志或工单。
 - 聊天问题会写入 chat_messages（属预期设计，用于会话历史与引用核对）；用户数据仅本人与管理员可见。提醒使用者不要输入身份证号、银行卡等无关敏感信息。
-- 日志查看命令见第 6 节。Docker 默认 json-file 日志不自动轮转，长期运行建议在 Docker Desktop 的 daemon 配置中设置日志轮转（例如 max-size 50m、max-file 3），或定期清理；测试机清理前先导出需要的日志。
+- 日志轮转：`docker-compose.prod.yml` 为四个服务统一设置 Docker `json-file` 驱动，`max-size=20m`、`max-file=5`，单容器最多约 100 MB；Nginx 的 access/error 日志改为写 stdout/stderr，由 Docker 统一轮转，不再在容器内无限增长。
+- 查看：`docker compose -f docker-compose.prod.yml logs --tail=100 backend web`；确认轮转生效：`docker inspect mathhub-prod-web --format '{{json .HostConfig.LogConfig}}'`。
 
 ### 9.2 隐私与数据
 
@@ -326,13 +359,36 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend ai-service
 - 上传文件只保存在服务端卷中，通过受权的下载接口访问；不要把上传目录直接暴露为静态站点。
 - MySQL 与 AI 服务不发布宿主机端口；如需临时排查，使用 `docker exec` 进入容器，不要长期开放端口。
 
-### 9.3 生产环境 HTTPS 建议
+### 9.3 生产环境 HTTPS（示例配置）
 
-本机答辩演示使用 http://localhost:8081 即可，不启用 HTTPS。若部署到公网或校园网可访问的服务器，建议：
+本机答辩演示使用 http://localhost:8081 即可，不启用 HTTPS。若部署到公网或校园网，仓库提供了宿主机 Nginx 的完整样例：[docs/examples/nginx-https.conf.example](examples/nginx-https.conf.example)。
 
-1. 在 web 前再加一层反向代理（Caddy/Nginx/Traefik），申请 TLS 证书，由它监听 443 并转发到本机 8081；8081 只监听内网或本机。
-2. 把 .env 中 SESSION_COOKIE_SECURE 设为 true 并重建 backend；HTTP 下不能开启，否则浏览器不会保存会话 Cookie。
-3. 公网入口限制上传大小、开启访问日志与限流；数据库、AI 服务保持不对外。
+步骤：
+
+1. 申请证书（以 certbot 为例）：`sudo certbot certonly --nginx -d mathhub.example.edu.cn`，得到 `fullchain.pem` 与 `privkey.pem`。
+2. 复制示例到宿主机 Nginx 配置目录，替换域名与证书路径；示例已包含 80→443 跳转、TLS 1.2/1.3、HSTS、登录入口 `limit_req`、上传 60 MB 上限与安全响应头。
+3. 修改仓库根 `.env` 并重建容器：
+
+   ```dotenv
+   WEB_BIND=127.0.0.1
+   WEB_PORT=8081
+   SESSION_COOKIE_SECURE=true
+   AUTH_TRUST_FORWARDED_FOR=true
+   ```
+
+   ```powershell
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+
+4. 用 `curl -I https://<域名>/` 确认 200、HSTS 与 `X-Frame-Options: SAMEORIGIN`；用浏览器登录，确认 Cookie 带 `Secure` 且刷新后会话保持。
+5. 防火墙只放行 80/443；8081 仅监听 127.0.0.1，MySQL 与 AI 端口不对外。
+
+注意：
+
+- `AUTH_TRUST_FORWARDED_FOR=true` 的前提是反向代理用 `$remote_addr` 覆盖 `X-Forwarded-For`（示例已如此）。若代理使用 `$proxy_add_x_forwarded_for`，客户端可伪造来源地址绕过登录限速，此时应保持 false。
+- 开启 `SESSION_COOKIE_SECURE` 后，任何 HTTP 访问都无法登录；证书续期与 HTTP 跳转要一起检查。
+- 反向代理需放宽读取超时（示例 300 s），否则 AI 回答较慢时会 504。
+- 从 HTTP 切到 HTTPS 后，旧会话 Cookie 会失效，用户需重新登录。
 
 ## 10. 常见问题（FAQ）
 
@@ -529,5 +585,10 @@ curl http://127.0.0.1:11434/api/tags
 | backend/Dockerfile、frontend/Dockerfile、ai-service/Dockerfile | 各服务镜像构建 |
 | scripts/backup.ps1 | 备份 MySQL、uploads、Chroma 并生成 manifest |
 | scripts/restore.ps1 | 按 manifest 校验并恢复数据 |
+| scripts/daily-backup.ps1 | 计划任务入口：备份 + 清理 + 日志 |
+| scripts/prune-backups.ps1 | 预演/执行过期备份清理 |
+| scripts/register-backup-task.ps1 | 注册或注销每日备份计划任务 |
+| scripts/load-test.mjs | 零依赖并发压测，输出 p50/p95/p99 |
+| docs/examples/nginx-https.conf.example | 宿主机 HTTPS 反向代理示例 |
 | .env.example | 环境变量示例（复制为 .env 后修改） |
 | docs/MathHub-实施文档.md | 产品与技术实施文档（第 9/10 节为本手册依据） |

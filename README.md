@@ -4,9 +4,9 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 9: gap closure and visual polish. Phases 2–8 provide the full product and deployment path. This phase adds course detail pages with membership management, resource parse-failure details with retry, competition and tool detail pages, a cross-account student/teacher/admin navigation and a consolidated design token set. The deployment stack, backup tooling and acceptance evidence remain in `docs/Deployment.md` and `docs/Acceptance-Checklist.md`; visual verification screenshots live in `docs/screenshots/`.
+Phase 10: integration coverage, resource preview and operational wrap-up. This round adds controller-level integration tests on the real security filter chain, inline PDF/image preview, competition problem and paper entries with year/type filters, admin audit search and account management, login throttling with password visibility, resource drag-and-drop/filtering/confirmation, AI suggested questions and session clearing, and a teacher feedback overview. The 390/768/1440 design audit and its fixes are recorded in `docs/screenshots/` and `docs/Acceptance-Checklist.md`.
 
-The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. The home page reads competitions from `/api/v1/competitions` and, for signed-in users, shows their real courses (signed-out visitors see labeled example course cards). The small graph preview on the home page is a static illustration, while `/graph` reads live data; `admin` accounts now have a user-management page at `/admin`.
+The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. The home page reads competitions from `/api/v1/competitions` and, for signed-in users, shows their real courses (signed-out visitors see labeled example course cards). The small graph preview on the home page is a static illustration, while `/graph` reads live data; `admin` accounts now have a user-management and audit workspace at `/admin`.
 
 ## Local development
 
@@ -54,7 +54,9 @@ The bootstrap only creates the account when that username does not already exist
 
 ## Deployment
 
-A production-style single-machine stack is defined in `docker-compose.prod.yml`. Only the Nginx web service publishes a port (`${WEB_PORT:-8081}`) and it proxies `/api` to Spring Boot; MySQL, the AI service, and the backend stay on the internal Docker network. See [docs/Deployment.md](docs/Deployment.md) for build/run/backup/restore and [docs/Acceptance-Checklist.md](docs/Acceptance-Checklist.md) for the phase-8 verification record. Backups use [scripts/backup.ps1](scripts/backup.ps1) and [scripts/restore.ps1](scripts/restore.ps1).
+A production-style single-machine stack is defined in `docker-compose.prod.yml`. Only the Nginx web service publishes a port (`${WEB_PORT:-8081}`) and it proxies `/api` to Spring Boot; MySQL, the AI service, and the backend stay on the internal Docker network. See [docs/Deployment.md](docs/Deployment.md) for build/run/backup/restore, [docs/Acceptance-Checklist.md](docs/Acceptance-Checklist.md) for the verification record, and [docs/examples/nginx-https.conf.example](docs/examples/nginx-https.conf.example) for the HTTPS reverse-proxy sample.
+
+Backups use [scripts/backup.ps1](scripts/backup.ps1), [scripts/restore.ps1](scripts/restore.ps1), [scripts/daily-backup.ps1](scripts/daily-backup.ps1), [scripts/prune-backups.ps1](scripts/prune-backups.ps1) and [scripts/register-backup-task.ps1](scripts/register-backup-task.ps1). Container logs rotate through Docker's `json-file` driver (20 MB × 5), and Nginx writes access/error logs to stdout. `node scripts/load-test.mjs --url <url> --requests 600 --concurrency 30` reproduces the concurrency baseline.
 
 ## Reuse research
 

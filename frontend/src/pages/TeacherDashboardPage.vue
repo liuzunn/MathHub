@@ -7,6 +7,9 @@ type Me = { displayName: string; roles: string[] }
 type Course = { id: number; code: string; title: string; description: string | null; ownerId: number; status: string }
 type Resource = { id: number; title: string; status: string; resourceType: string; createdAt: string }
 type CourseStats = { total: number; published: number; pending: number }
+type CourseFeedback = { courseId: number; code: string; title: string; answers: number; rated: number; helpful: number; unhelpful: number }
+type RecentFeedback = { messageId: number; sessionId: number; sessionTitle: string; courseCode: string; courseTitle: string; excerpt: string; comment: string | null; createdAt: string }
+type FeedbackSummary = { answers: number; rated: number; helpful: number; unhelpful: number; helpfulRate: number; courses: CourseFeedback[]; recent: RecentFeedback[] }
 
 const me = ref<Me | null>(null)
 const courses = ref<Course[]>([])
@@ -16,6 +19,9 @@ const loading = ref(true)
 const error = ref('')
 const notice = ref('')
 const noticeTone = ref<'ok' | 'error'>('ok')
+const feedback = ref<FeedbackSummary | null>(null)
+const feedbackLoading = ref(true)
+const feedbackError = ref('')
 
 const form = ref({ code: '', title: '', description: '' })
 const creating = ref(false)
@@ -29,6 +35,22 @@ const statusLabels: Record<string, string> = {
 }
 
 onMounted(load)
+onMounted(loadFeedback)
+
+async function loadFeedback() {
+  feedbackLoading.value = true
+  feedbackError.value = ''
+  try {
+    const response = await fetch('/api/v1/teacher/feedback', { credentials: 'include' })
+    if (!response.ok) throw new Error('问答反馈暂时无法加载。')
+    feedback.value = await response.json() as FeedbackSummary
+  } catch (cause) {
+    feedback.value = null
+    feedbackError.value = cause instanceof Error ? cause.message : '问答反馈暂时无法加载。'
+  } finally {
+    feedbackLoading.value = false
+  }
+}
 
 function csrfToken() {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith('XSRF-TOKEN='))
@@ -103,6 +125,10 @@ function formatDate(value: string) {
   if (Number.isNaN(date.getTime())) return value
   return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
+
+function ratePercent(row: CourseFeedback) {
+  return row.rated ? Math.round(row.helpful * 100 / row.rated) + '%' : '—'
+}
 </script>
 
 <template>
@@ -131,6 +157,56 @@ function formatDate(value: string) {
           <article><strong>{{ totalResources }}</strong><span>资料总数</span></article>
           <article><strong>{{ totalPublished }}</strong><span>已发布</span></article>
           <article><strong>{{ totalPending }}</strong><span>待发布</span></article>
+        </section>
+
+        <section class="dash-block" aria-labelledby="feedback-title">
+          <div class="dash-block-head">
+            <h2 id="feedback-title">问答反馈</h2>
+            <button class="dash-text-action" type="button" @click="loadFeedback">刷新</button>
+          </div>
+          <p v-if="feedbackLoading" class="dash-notice" role="status">正在汇总问答反馈…</p>
+          <p v-else-if="feedbackError" class="dash-notice error" role="alert">
+            {{ feedbackError }}
+            <button type="button" @click="loadFeedback">重试</button>
+          </p>
+          <template v-else-if="feedback">
+            <div class="feedback-kpis">
+              <article><strong>{{ feedback.helpfulRate }}%</strong><span>有用率（{{ feedback.rated }} 条评价）</span></article>
+              <article><strong>{{ feedback.answers }}</strong><span>引用课程资料的回答</span></article>
+              <article><strong>{{ feedback.helpful }}</strong><span>有帮助</span></article>
+              <article><strong :class="{ warn: feedback.unhelpful > 0 }">{{ feedback.unhelpful }}</strong><span>需要改进</span></article>
+            </div>
+            <div class="feedback-grid">
+              <div class="feedback-block">
+                <h3>按课程统计</h3>
+                <p v-if="!feedback.courses.length" class="dash-empty small">还没有引用你课程资料的回答。发布资料并让学生在助手中提问后，这里会出现统计。</p>
+                <div v-else class="feedback-table-wrap">
+                  <table class="feedback-table">
+                    <thead><tr><th>课程</th><th>回答</th><th>评价</th><th>有用率</th></tr></thead>
+                    <tbody>
+                      <tr v-for="row in feedback.courses" :key="row.courseId">
+                        <td><span class="feedback-code">{{ row.code }}</span><span class="feedback-title">{{ row.title }}</span></td>
+                        <td>{{ row.answers }}</td>
+                        <td>{{ row.rated }}</td>
+                        <td>{{ ratePercent(row) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="feedback-block">
+                <h3>近期低分反馈</h3>
+                <p v-if="!feedback.recent.length" class="dash-empty small">暂无「没帮助」反馈。</p>
+                <ul v-else class="feedback-recent">
+                  <li v-for="item in feedback.recent" :key="item.messageId">
+                    <div class="recent-head"><strong>{{ item.courseCode }}</strong><span>{{ formatDate(item.createdAt) }}</span></div>
+                    <p>{{ item.comment || '未填写说明' }}</p>
+                    <small>回答节选：{{ item.excerpt }}</small>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </template>
         </section>
 
         <section class="dash-block">
@@ -230,5 +306,27 @@ function formatDate(value: string) {
 .dash-status.ready,.dash-status.processing,.dash-status.draft{background:#fdf3e3;color:#a8722a}
 .dash-empty{color:#85889b;font-size:13px;background:#fff;border:1px dashed #e3e1ee;border-radius:12px;padding:16px}
 .dash-empty.small{padding:13px}
-@media(max-width:900px){.dash-hero{flex-direction:column;align-items:flex-start}.dash-two-col{grid-template-columns:1fr}.dash-kpis{grid-template-columns:1fr 1fr}}
+.dash-text-action{border:0;background:transparent;color:#6d64c8;font-size:12px;cursor:pointer;padding:0;font-family:inherit}
+.feedback-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.feedback-kpis article{background:#fff;border:1px solid #ececf3;border-radius:12px;padding:14px 16px}
+.feedback-kpis strong{display:block;font-size:22px;color:#4c44a8}
+.feedback-kpis strong.warn{color:#a8722a}
+.feedback-kpis span{font-size:11px;color:#85889b}
+.feedback-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px}
+.feedback-block{background:#fff;border:1px solid #ececf3;border-radius:12px;padding:16px 18px;min-width:0}
+.feedback-block h3{margin:0 0 10px;font-size:14px;color:#202238}
+.feedback-table-wrap{overflow:auto}
+.feedback-table{width:100%;border-collapse:collapse;font-size:12px}
+.feedback-table th{text-align:left;padding:8px 6px;color:#85889b;font-weight:500;border-bottom:1px solid #ececf3;white-space:nowrap}
+.feedback-table td{padding:9px 6px;border-bottom:1px solid #f3f2f8;color:#3b3b53;vertical-align:top}
+.feedback-table tr:last-child td{border-bottom:0}
+.feedback-code{display:block;font-size:10px;letter-spacing:.08em;color:#8f86e8}
+.feedback-title{display:block;margin-top:2px;line-height:1.5}
+.feedback-recent{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.feedback-recent li{padding:10px 12px;border:1px solid #f1f0f7;border-radius:9px;background:#fcfcfe}
+.recent-head{display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#85889b}
+.recent-head strong{color:#5e56bb;font-size:11px}
+.feedback-recent p{margin:6px 0 4px;font-size:12px;color:#3b3b53;line-height:1.6}
+.feedback-recent small{display:block;color:#9a9aac;font-size:11px;line-height:1.5}
+@media(max-width:900px){.dash-hero{flex-direction:column;align-items:flex-start}.dash-two-col{grid-template-columns:1fr}.dash-kpis{grid-template-columns:1fr 1fr}.feedback-grid{grid-template-columns:1fr}.feedback-kpis{grid-template-columns:1fr 1fr}}
 </style>

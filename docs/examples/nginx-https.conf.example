@@ -1,0 +1,69 @@
+# MathHub HTTPS 反向代理示例（宿主机 Nginx）
+#
+# 适用场景：单机部署，docker-compose.prod.yml 只把 web 发布到 127.0.0.1:8081，
+# 由宿主机 Nginx 终止 TLS 并转发。证书可用 certbot 申请：
+#   sudo certbot certonly --nginx -d mathhub.example.edu.cn
+#
+# 使用前请替换：
+#   - mathhub.example.edu.cn  -> 你的域名
+#   - 证书路径                -> 实际 fullchain.pem / privkey.pem
+#   - 8081                    -> docker-compose.prod.yml 中的 WEB_PORT
+#
+# 同时在仓库根 .env 中设置并重建容器：
+#   WEB_BIND=127.0.0.1
+#   SESSION_COOKIE_SECURE=true
+#   AUTH_TRUST_FORWARDED_FOR=true
+# 最后一项要求本文件用 $remote_addr 覆盖 X-Forwarded-For（如下），
+# 否则客户端可以伪造来源地址绕过登录限速。
+
+limit_req_zone $binary_remote_addr zone=mathhub_login:10m rate=10r/m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name mathhub.example.edu.cn;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name mathhub.example.edu.cn;
+
+    ssl_certificate     /etc/letsencrypt/live/mathhub.example.edu.cn/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/mathhub.example.edu.cn/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:MathHubTLS:10m;
+    ssl_session_timeout 1d;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    client_max_body_size 60m;
+
+    # 登录入口额外限流；应用内还有按账号 + 来源的失败计数（5 次锁 5 分钟）。
+    location = /api/v1/auth/login {
+        limit_req zone=mathhub_login burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 300s;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}

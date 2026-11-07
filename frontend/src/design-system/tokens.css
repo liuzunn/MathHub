@@ -65,3 +65,8 @@
   --mh-content-width: 1280px;
   --mh-focus-ring: 0 0 0 3px rgb(109 100 200 / 24%);
 }
+
+/* Shared modal behaviour: the preview dialog owns the viewport while open. */
+body.mh-preview-open {
+  overflow: hidden;
+}

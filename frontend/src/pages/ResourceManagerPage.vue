@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
+import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
 
 type Course = { id: number; title: string; code: string }
 type Resource = {
@@ -42,7 +44,21 @@ const expandedId = ref<number | null>(null)
 const ingestion = ref<Ingestion | null>(null)
 const ingestionLoading = ref(false)
 const ingestionError = ref('')
+const previewTarget = ref<PreviewTarget | null>(null)
+const dragging = ref(false)
+const filterStatus = ref('')
+const keyword = ref('')
+const confirmState = ref<{ item: Resource; action: 'publish' | 'withdraw' } | null>(null)
+const confirming = ref(false)
 
+const statusFilters = [
+  { value: '', label: '全部' },
+  { value: 'published', label: '已发布' },
+  { value: 'ready', label: '待发布' },
+  { value: 'draft', label: '草稿' },
+  { value: 'failed', label: '解析失败' },
+  { value: 'withdrawn', label: '已撤回' },
+]
 const statusLabels: Record<string, string> = {
   published: '已发布',
   ready: '待发布',
@@ -58,9 +74,29 @@ const ingestionLabels: Record<string, string> = {
   failed: '失败',
 }
 const failedCount = computed(() => resources.value.filter((item) => item.status === 'failed').length)
+const filteredResources = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  return resources.value.filter((item) =>
+    (!filterStatus.value || item.status === filterStatus.value)
+    && (!query || item.title.toLowerCase().includes(query)))
+})
 
 function statusLabel(value: string) {
   return statusLabels[value] ?? value
+}
+function canPreview(item: Resource) {
+  return isPreviewable(item.mimeType)
+}
+function mimeLabel(mime: string | null) {
+  if (!mime) return '文件'
+  if (mime === 'application/pdf') return 'PDF'
+  if (mime.includes('wordprocessingml')) return 'Word'
+  if (mime.includes('presentationml')) return 'PowerPoint'
+  if (mime.startsWith('image/')) return mime.slice(6).toUpperCase()
+  return mime.split('/').pop()?.toUpperCase() ?? mime
+}
+function openPreview(item: Resource) {
+  previewTarget.value = { id: item.id, title: item.title, mimeType: item.mimeType }
 }
 function ingestionLabel(value: string) {
   return ingestionLabels[value] ?? value
@@ -72,6 +108,8 @@ function ingestionHint(code: string) {
 }
 function formatSize(bytes: number) {
   if (!bytes) return '0 B'
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
   return (bytes / 1024 / 1024).toFixed(1) + ' MB'
 }
 function formatDate(value: string | null) {
@@ -138,9 +176,33 @@ async function loadResources() {
   }
 }
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+const ALLOWED_EXTENSIONS = ['.pdf', '.pptx', '.docx']
+
+function acceptFile(candidate: File | null | undefined) {
+  if (!candidate) return
+  const lower = candidate.name.toLowerCase()
+  if (!ALLOWED_EXTENSIONS.some((extension) => lower.endsWith(extension))) {
+    notify('只支持 PDF、PPTX、DOCX 文件。请重新选择。', 'error')
+    return
+  }
+  if (candidate.size > MAX_UPLOAD_BYTES) {
+    notify('文件超过 50 MB 上限，请压缩或拆分后再上传。', 'error')
+    return
+  }
+  file.value = candidate
+  if (!title.value.trim()) title.value = candidate.name.replace(/\.[^.]+$/, '')
+  notify(`已选择「${candidate.name}」，确认标题与可见范围后上传。`, 'ok')
+}
+
 function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement
-  file.value = input.files?.[0] ?? null
+  acceptFile(input.files?.[0])
+}
+
+function onDrop(event: DragEvent) {
+  dragging.value = false
+  acceptFile(event.dataTransfer?.files?.[0])
 }
 
 async function upload() {
@@ -179,6 +241,22 @@ async function transition(item: Resource, action: 'publish' | 'withdraw') {
     await loadResources()
   } catch (cause) {
     notify(cause instanceof Error ? cause.message : '状态更新失败。', 'error')
+  }
+}
+
+function askTransition(item: Resource, action: 'publish' | 'withdraw') {
+  confirmState.value = { item, action }
+}
+
+async function confirmTransition() {
+  if (!confirmState.value || confirming.value) return
+  confirming.value = true
+  const { item, action } = confirmState.value
+  try {
+    await transition(item, action)
+  } finally {
+    confirming.value = false
+    confirmState.value = null
   }
 }
 
@@ -250,7 +328,11 @@ async function createCourse() {
 }
 
 onMounted(loadCourses)
-watch(courseId, loadResources)
+watch(courseId, () => {
+  filterStatus.value = ''
+  keyword.value = ''
+  loadResources()
+})
 </script>
 
 <template>
@@ -307,11 +389,19 @@ watch(courseId, loadResources)
                   <option value="public">公开</option>
                 </select>
               </label>
-              <label>
-                文件
-                <input type="file" accept=".pdf,.pptx,.docx" required @change="onFileChange" />
-              </label>
             </div>
+            <label
+              class="dropzone"
+              :class="{ dragging, filled: !!file }"
+              @dragover.prevent="dragging = true"
+              @dragleave.prevent="dragging = false"
+              @drop.prevent="onDrop"
+            >
+              <input class="file-input" type="file" accept=".pdf,.pptx,.docx" @change="onFileChange" />
+              <span class="dropzone-mark">PDF · PPTX · DOCX</span>
+              <strong>{{ file ? file.name : '把文件拖到这里，或点击选择' }}</strong>
+              <small>{{ file ? formatSize(file.size) + ' · 点击可重新选择' : '单个文件不超过 50 MB；上传后需发布，学生才能检索与下载。' }}</small>
+            </label>
             <div class="form-actions">
               <button class="primary" type="submit" :disabled="busy || !courseId || !file">{{ busy ? '正在上传…' : '上传资源' }}</button>
               <span v-if="file" class="muted">{{ file.name }}</span>
@@ -332,28 +422,40 @@ watch(courseId, loadResources)
             {{ resourcesError }}
             <button type="button" class="inline-action" @click="loadResources">重试</button>
           </p>
-          <p v-else-if="resourcesLoading" class="muted">正在加载资源…</p>
-          <p v-else-if="!resources.length" class="empty">当前课程暂无资源。使用上方表单上传 PDF/PPTX/DOCX 后即可发布。</p>
-          <ul v-else class="resource-list">
-            <li v-for="item in resources" :key="item.id" class="resource-item">
+          <template v-else>
+            <div class="resource-toolbar">
+              <div class="status-filters" role="group" aria-label="按状态筛选资源">
+                <button
+                  v-for="option in statusFilters"
+                  :key="option.value"
+                  type="button"
+                  class="filter-chip"
+                  :class="{ active: filterStatus === option.value }"
+                  @click="filterStatus = option.value"
+                >{{ option.label }}</button>
+              </div>
+              <input v-model="keyword" class="search-input" type="search" placeholder="搜索资源标题" aria-label="搜索资源标题" />
+            </div>
+            <ul v-if="filteredResources.length" class="resource-list">
+            <li v-for="item in filteredResources" :key="item.id" class="resource-item">
               <div class="resource-row">
                 <div class="resource-main">
                   <div class="resource-title">
                     <strong>{{ item.title }}</strong>
                     <span class="badge" :class="item.status">{{ statusLabel(item.status) }}</span>
                   </div>
-                  <small>
-                    {{ item.resourceType ? item.resourceType.toUpperCase() : 'FILE' }}
+                  <small :title="item.mimeType || ''">
+                    {{ mimeLabel(item.mimeType) }}
                     · {{ formatSize(item.sizeBytes) }}
-                    <template v-if="item.mimeType"> · {{ item.mimeType }}</template>
                     <template v-if="item.createdAt"> · {{ formatDate(item.createdAt) }}</template>
                     <template v-if="item.visibility === 'public'"> · 公开</template>
                   </small>
                 </div>
                 <div class="resource-actions">
+                  <button v-if="canPreview(item)" type="button" @click="openPreview(item)">预览</button>
                   <a :href="'/api/v1/resources/' + item.id + '/download'">下载</a>
-                  <button v-if="item.status === 'ready' || item.status === 'withdrawn'" type="button" @click="transition(item, 'publish')">发布</button>
-                  <button v-if="item.status === 'published'" type="button" @click="transition(item, 'withdraw')">撤回</button>
+                  <button v-if="item.status === 'ready' || item.status === 'withdrawn'" type="button" @click="askTransition(item, 'publish')">发布</button>
+                  <button v-if="item.status === 'published'" type="button" @click="askTransition(item, 'withdraw')">撤回</button>
                   <template v-if="item.status === 'failed'">
                     <button type="button" @click="toggleIngestion(item)">{{ expandedId === item.id ? '收起原因' : '查看原因' }}</button>
                     <button class="retry" type="button" :disabled="retryingId === item.id" @click="retry(item)">
@@ -378,10 +480,36 @@ watch(courseId, loadResources)
                 </template>
               </div>
             </li>
-          </ul>
+            </ul>
+            <p v-else class="empty">
+              没有匹配当前筛选条件的资源。
+              <button type="button" class="inline-action" @click="filterStatus = ''; keyword = ''">清除筛选</button>
+            </p>
+          </template>
         </section>
       </template>
     </main>
+    <ResourcePreviewDialog :resource="previewTarget" @close="previewTarget = null" />
+    <div v-if="confirmState" class="modal-backdrop" @click.self="confirmState = null">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">{{ confirmState.action === 'publish' ? '发布这份资源？' : '撤回这份资源？' }}</h2>
+        <p class="modal-sub">{{ confirmState.item.title }}</p>
+        <p class="modal-copy">
+          {{ confirmState.action === 'publish'
+            ? '发布后，课程成员可以在课程详情中下载，AI 助手也会检索这份资料。请确认文件内容与版权均已核对。'
+            : '撤回后，学生将无法下载，AI 助手会立即停止检索这份资料；已产生的历史回答不受影响。' }}
+        </p>
+        <div class="modal-actions">
+          <button class="ghost" type="button" :disabled="confirming" @click="confirmState = null">取消</button>
+          <button
+            :class="confirmState.action === 'withdraw' ? 'danger' : 'primary'"
+            type="button"
+            :disabled="confirming"
+            @click="confirmTransition"
+          >{{ confirming ? '处理中…' : confirmState.action === 'publish' ? '确认发布' : '确认撤回' }}</button>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -412,6 +540,29 @@ watch(courseId, loadResources)
 .field-grid label{display:grid;gap:6px;font-size:12px;color:var(--mh-ink-soft,#55566a)}
 .field-grid input,.field-grid select{padding:9px 10px;border:1px solid #e4e4ed;border-radius:var(--mh-radius-xs,8px);background:var(--mh-surface,#fff);font:inherit;font-size:13px;color:var(--mh-ink,#202238);min-width:0}
 .field-grid input[type=file]{padding:6px;font-size:12px}
+.dropzone{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:12px;padding:20px 16px;border:1.5px dashed #d9d7ea;border-radius:var(--mh-radius-sm,10px);background:#fbfbff;text-align:center;cursor:pointer;transition:border-color var(--mh-motion-fast,180ms),background var(--mh-motion-fast,180ms)}
+.dropzone:hover{border-color:var(--mh-accent,#6d64c8);background:var(--mh-accent-soft,#f8f7ff)}
+.dropzone.dragging{border-color:var(--mh-accent,#6d64c8);background:var(--mh-accent-soft,#f1efff);box-shadow:var(--mh-focus-ring,0 0 0 3px rgb(109 100 200 / 24%))}
+.dropzone.filled{border-style:solid;border-color:#c9c2f2}
+.file-input{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);border:0}
+.dropzone-mark{font-size:10px;letter-spacing:.12em;color:var(--mh-accent-ink,#8178ca)}
+.dropzone strong{font-size:13px;color:var(--mh-ink,#202238);word-break:break-all;max-width:100%}
+.dropzone small{color:var(--mh-muted,#85889b);font-size:11px}
+.resource-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.status-filters{display:flex;gap:6px;flex-wrap:wrap}
+.filter-chip{padding:4px 10px;border:1px solid var(--mh-line,#e4e4ed);border-radius:var(--mh-radius-pill,999px);background:var(--mh-surface,#fff);color:var(--mh-ink-soft,#55566a);font:inherit;font-size:11px;cursor:pointer}
+.filter-chip:hover{border-color:var(--mh-accent,#6d64c8);color:var(--mh-accent,#6d64c8)}
+.filter-chip.active{border-color:#c9c2f2;background:var(--mh-accent-soft,#f1efff);color:var(--mh-accent-ink,#5e56bb)}
+.search-input{width:200px;max-width:100%;padding:7px 10px;border:1px solid var(--mh-line,#e4e4ed);border-radius:var(--mh-radius-xs,8px);font:inherit;font-size:12px;background:var(--mh-surface,#fff);color:var(--mh-ink,#202238)}
+.modal-backdrop{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;padding:20px;background:rgb(9 15 35 / 55%)}
+.modal{width:min(440px,100%);padding:22px;background:var(--mh-surface,#fff);border-radius:var(--mh-radius-md,14px);box-shadow:0 30px 80px rgb(5 12 35 / 30%)}
+.modal h2{margin:0;font-size:18px;color:var(--mh-ink,#17213d)}
+.modal-sub{margin:6px 0 10px;color:var(--mh-muted,#78839e);font-size:12px;word-break:break-word}
+.modal-copy{margin:0;color:var(--mh-ink-soft,#44516f);font-size:12px;line-height:1.75}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.modal-actions .ghost{padding:8px 14px;border:1px solid var(--mh-line,#e4e2f0);border-radius:var(--mh-radius-xs,8px);background:var(--mh-surface,#fff);color:var(--mh-ink-soft,#55566a);font:inherit;font-size:12px;cursor:pointer}
+.modal-actions .danger{padding:8px 14px;border:0;border-radius:var(--mh-radius-xs,8px);background:var(--mh-error-fg,#b33c4a);color:#fff;font:inherit;font-size:12px;cursor:pointer}
+.modal-actions button:disabled{opacity:.6;cursor:default}
 .form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px}
 .primary{display:inline-flex;align-items:center;justify-content:center;padding:9px 15px;border:0;border-radius:var(--mh-radius-xs,8px);background:var(--mh-accent,#6d64c8);color:#fff;font-size:13px;cursor:pointer}
 .primary:hover{background:var(--mh-accent-ink,#5e56bb)}
@@ -450,5 +601,8 @@ watch(courseId, loadResources)
   .resource-row{flex-direction:column;align-items:flex-start;gap:10px}
   .resource-actions{gap:8px}
   .panel{padding:16px}
+  .resource-toolbar{flex-direction:column;align-items:stretch}
+  .search-input{width:100%}
+  .dropzone{padding:16px 12px}
 }
 </style>

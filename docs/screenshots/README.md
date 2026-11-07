@@ -1,0 +1,30 @@
+# 截图索引
+
+截图用于设计审计与验收证据，统一由 Playwright 在 Chromium 下以 1x 缩放、`prefers-reduced-motion: reduce` 拍摄。拍摄日期：2026-11-07（Phase 10）。
+
+## 本轮（Phase 10）
+
+| 文件 | 页面 | 视口 |
+|---|---|---|
+| `home-1440.png` / `home-768.png` / `home-390.png` | 门户首页 | 1440 / 768 / 390 |
+| `login-1440.png` | 登录页（含密码可见与限速提示位） | 1440 |
+| `competitions-1440.png` | 竞赛目录 | 1440 |
+| `competition-detail-1440.png` | 竞赛详情与赛题/论文条目 | 1440 |
+| `competition-filters-1440.png` | 年份 + 类型筛选结果（1/8 条） | 1440 |
+| `course-detail-1440.png` | 课程详情与资料预览入口 | 1440 |
+| `resource-manager-1440.png` | 教师资源管理（拖放、筛选） | 1440 |
+| `resource-preview-1280.png` | PDF 在线预览弹窗 | 1280 |
+| `resource-confirm-1440.png` | 撤回资源二次确认 | 1440 |
+| `assistant-conversation-1440.png` | AI 助手回答与引用 | 1440 |
+| `assistant-390.png` | AI 助手移动端 | 390 |
+| `teacher-feedback-1440.png` | 教师问答反馈概览 | 1440 |
+| `admin-users-1440.png` / `admin-users-390.png` | 管理员账号与角色 | 1440 / 390 |
+| `admin-audit-1440.png` | 管理员审计日志 | 1440 |
+| `student-dashboard-1440.png` | 学生工作台 | 1440 |
+| `knowledge-graph-1440.png` | 知识图谱 | 1440 |
+
+## 早期留存
+
+`home-before-1440.png` 为首页改版前对照；`course-detail.png`、`course-members.png`、`resource-failed.png`、`resource-retry*.png`、`competition-detail.png`、`tool-detail.png`、`assistant.png`、`knowledge-graph.png`、`admin-users.png`、`student-dashboard.png` 为 Phase 9 证据，保留用于对比，不再代表当前界面。
+
+> 预览截图中 PDF 内容区为空白，是无头 Chromium 不加载 PDF 插件的已知限制；该截图仅用于证明弹窗、内联响应与查看器壳层可用。
