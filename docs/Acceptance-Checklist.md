@@ -68,7 +68,7 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **116 例通过**（B3 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、搜索与错误映射） |
+| 后端单测 | `cd backend; mvn test` | **120 例通过**（B3 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、搜索与错误映射、LIKE 通配符转义） |
 | 前端单测 | `cd frontend; npm run test:unit` | **31 例通过**（渲染、路由守卫、助手会话、分页、搜索页与分页 helper） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过 |
@@ -408,6 +408,8 @@
 | `GET /search?q=Python&type=tool` | 200，仅 `tools=1`，其它分组为空 |
 | `GET /search` 匿名 | 401 `AUTHENTICATION_REQUIRED` |
 | `GET /search?limit=21` | 400（`limit` 1–20） |
+| `GET /search?q=%` / `q=_` | 200，所有分组为空（通配符按字面量匹配，不返回全量） |
+| `GET /search?type=unknown`（空 q） | 400 `REQUEST_FAILED`（类型校验先于空查询） |
 | `GET /resources/latest?limit=5` | 200，4 条，字段含 `courseId/courseTitle` |
 | `GET /courses?q=双端&page=0&size=10` | `total=1`；改为不存在关键词后 `total=0` |
 | `GET /courses/4/resources?q=讲义&status=published` | `total=2` |
@@ -418,10 +420,10 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端 | `cd backend; mvn test` | **116 例通过 / 0 失败**（B3 新增 9：Search 7、Course filter 1、Resource filter 1） |
+| 后端 | `cd backend; mvn test` | **120 例通过 / 0 失败**（B3 新增 13：Search 7、Course filter 1、Resource filter 1、LikePatterns 3、Search 空查询类型校验 1） |
 | 前端单测 | `cd frontend; npm run test:unit` | **31 例通过**（新增 5：fetchAllPages 1、SearchPage 4） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc` + Vite 通过；入口 199.60 KB，SearchPage 独立 chunk |
-| E2E | `npm run test:e2e` | **22 passed / 0 failed / 0 skipped**（新增搜索分组、最新资料、目录筛选、资源分页 4 条） |
+| E2E | `npm run test:e2e` | **24 passed / 0 failed / 0 skipped**（新增搜索分组、最新资料、目录筛选、资源分页、通配符字面量、匿名搜索跳登录 6 条） |
 | UI | 搜索/首页/资源管理 1440 与 390 | 无横向溢出；搜索分组、最新卡片、资源分页条正常 |
 
 ### 12.4 兼容与边界
@@ -431,9 +433,19 @@
 - 首页/学生/教师/管理员/助手仍有 `size=100` 的结算型请求；B3 只修复资源管理与知识管理的 100 条 bound。
 - `/api/v1/users?role=` 成员候选目录不在契约范围，保持数组。
 - 搜索 SQL 的可见性由当前登录人的课程成员关系决定；未新增跨课程越权测试数据，当前演示库单课程验证。
-- 生产栈未重建，B3 仅 dev/WIP；CI 需推送后运行。
+- 生产栈已重建并验证（2026-11-08）：`8081` 健康、bundle 与本地一致；搜索/最新资料/目录过滤正常，匿名 `/search` API 401，`q=%` 不匹配任何公开目录；4 容器 healthy。
 
-### 12.5 提交
+### 12.5 独立复核与修正（2026-11-08，Lead）
+
+- **LIKE 通配符缺陷（已修复）**：原实现未转义用户输入，`q=%`、`q=_` 会返回全部可访问课程/资料/竞赛/工具。新增 `LikePatterns` 工具（转义 `\`、`%`、`_`，限制 100 字符），搜索、课程筛选、资源筛选统一使用；现场复测 `q=%`/`q=_` 各分组均为 0。
+- **类型校验顺序（已修复）**：空白查询 + 非法 `type` 原先返回 200 空结果，现先校验类型并返回 400。
+- **搜索页鉴权（已修复）**：`/search` 路由补 `meta.auth`，匿名访问跳转登录（API 仍返回 401）。
+- **最新资料样式（已修复）**：首页 `.latest-*` 类原先没有 CSS，已补卡片布局与 390 适配；截图重新生成。
+- **文案与计数**：搜索结果摘要改为“显示 N 条（每组最多 20 条）”；资源管理失败计数标注为“本页”。
+- **复核结果**：`mvn test` **120 例通过**、`npm run test:unit` **31 例通过**、`npm run build` 通过、E2E **24 passed / 0 failed / 0 skipped**；生产栈重建后搜索/最新资料/筛选/匿名 401 均通过。
+
+
+### 12.6 提交
 
 - `f4d3bd5 feat: add global search latest resources and directory filters`（后端搜索/过滤、前端搜索页/首页/目录/分页、测试与 E2E）。
 - 本验收记录与截图单独提交。
