@@ -434,7 +434,7 @@ watch(courseId, () => {
             <h2>资源列表</h2>
             <span>
               {{ resourcesLoading ? '加载中…' : resourcesTotal + ' 份' }}
-              <em v-if="failedCount" class="failed-count">· 解析失败 {{ failedCount }} 份</em>
+              <em v-if="failedCount" class="failed-count">· 本页解析失败 {{ failedCount }} 份</em>
             </span>
           </div>
 

@@ -300,7 +300,7 @@ await run('search-grouped-results', 'student', async (page) => {
   await page.goto(baseUrl + '/search?q=' + encodeURIComponent('双端'), { waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(1000)
   const summary = await page.locator('.summary').innerText()
-  if (!/共 \d+ 条结果/.test(summary)) throw new Error(`搜索摘要异常：${summary}`)
+  if (!/显示 \d+ 条结果/.test(summary)) throw new Error(`搜索摘要异常：${summary}`)
   const panels = await page.locator('.panel').count()
   if (panels < 2) throw new Error(`搜索页分组不足：${panels}`)
 
@@ -355,6 +355,24 @@ await run('resource-manager-pagination', 'teacher', async (page) => {
   await page.waitForTimeout(800)
   if (await page.locator('.resource-item').count()) throw new Error('资源筛选未生效')
   return `${rows} 行，${bar.split('\n')[0]}`
+})
+
+await run('search-wildcard-is-literal', 'student', async (page) => {
+  const body = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/search?q=%25', { credentials: 'include' })
+    return response.json()
+  })
+  if (!Array.isArray(body.competitions) || !Array.isArray(body.tools)) throw new Error('搜索响应结构异常')
+  if (body.competitions.length || body.tools.length) {
+    throw new Error('通配符没有被转义：' + JSON.stringify({ competitions: body.competitions.length, tools: body.tools.length }))
+  }
+  return '字面量 % 不匹配公开目录'
+})
+
+await run('search-requires-login', null, async (page) => {
+  await page.goto(baseUrl + '/search?q=MathHub', { waitUntil: 'domcontentloaded' })
+  await page.waitForURL((url) => url.pathname === '/login', { timeout: 15000 })
+  return '匿名访问跳转登录'
 })
 
 await run('login-throttle', null, async (page) => {

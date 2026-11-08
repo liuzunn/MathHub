@@ -39,6 +39,14 @@ class SearchServiceTest {
     }
 
     @Test
+    void invalidTypeIsRejectedEvenWithBlankQuery() {
+        MathHubUserPrincipal user = TestPrincipals.of(7, "student01", "student");
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.search("  ", "unknown", 5, user));
+        assertTrue(exception.getStatusCode().isSameCodeAs(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
     void invalidTypeIsRejectedBeforeQuerying() {
         MathHubUserPrincipal user = TestPrincipals.of(7, "student01", "student");
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,

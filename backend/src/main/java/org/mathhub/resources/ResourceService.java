@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 import org.mathhub.ai.AiInternalClient;
+import org.mathhub.api.LikePatterns;
 import org.mathhub.api.PageQuery;
 import org.mathhub.api.PageResponse;
 import org.mathhub.auth.MathHubUserPrincipal;
@@ -67,7 +68,7 @@ public class ResourceService {
         List<Object> arguments = new java.util.ArrayList<>(List.of(courseId, user.getId(), user.getId(), admin ? 1 : 0));
         if (keyword != null && !keyword.isBlank()) {
             where.append(" AND r.title LIKE ?");
-            arguments.add("%" + keyword.strip() + "%");
+            arguments.add(LikePatterns.contains(keyword));
         }
         if (status != null && !status.isBlank()) {
             where.append(" AND r.status = ?");

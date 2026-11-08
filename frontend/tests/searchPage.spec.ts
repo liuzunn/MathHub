@@ -41,7 +41,7 @@ describe('SearchPage', () => {
   it('renders grouped results and course/resource links', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json(result)))
     const { wrapper } = await mountPage()
-    expect(wrapper.find('.summary').text()).toContain('共 3 条结果')
+    expect(wrapper.find('.summary').text()).toContain('显示 3 条结果')
     expect(wrapper.findAll('.panel')).toHaveLength(3)
     expect(wrapper.find('.panel a').attributes('href')).toBe('/courses/4')
   })

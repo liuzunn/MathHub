@@ -19,7 +19,7 @@ export const router = createRouter({
     { path: '/competitions/:slug', component: () => import('./pages/CompetitionDetailPage.vue') },
     { path: '/tools', component: DirectoryPage, meta: { directory: 'tools' } },
     { path: '/tools/:slug', component: () => import('./pages/ToolDetailPage.vue') },
-    { path: '/search', component: () => import('./pages/SearchPage.vue') },
+    { path: '/search', component: () => import('./pages/SearchPage.vue'), meta: { auth: true } },
     { path: '/student', component: StudentDashboardPage, meta: { role: 'student' } },
     { path: '/student/assistant', component: () => import('./pages/AssistantPage.vue'), meta: { role: 'student' } },
     { path: '/teacher', component: TeacherDashboardPage, meta: { role: 'teacher' } },

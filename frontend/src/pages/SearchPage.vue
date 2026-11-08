@@ -123,7 +123,7 @@ watch(() => route.fullPath, load, { immediate: true })
       <p v-else-if="error" class="hint error" role="alert">{{ error }}</p>
       <p v-else-if="!keyword" class="hint">输入关键词开始搜索；也可以从首页搜索框直接进入。</p>
       <template v-else>
-        <p class="summary">“{{ keyword }}” 共 {{ total }} 条结果</p>
+        <p class="summary">“{{ keyword }}” 显示 {{ total }} 条结果（每组最多 20 条）</p>
         <p v-if="!total" class="empty">没有找到匹配内容，试试更短的关键词或切换类型。</p>
 
         <section v-if="result.courses.length" class="panel">

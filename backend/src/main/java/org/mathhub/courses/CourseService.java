@@ -1,6 +1,7 @@
 package org.mathhub.courses;
 
 import java.util.List;
+import org.mathhub.api.LikePatterns;
 import org.mathhub.api.PageQuery;
 import org.mathhub.api.PageResponse;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -39,7 +40,7 @@ public class CourseService {
         arguments.add(admin);
         if (keyword != null && !keyword.isBlank()) {
             filters += " AND (c.title LIKE ? OR c.code LIKE ? OR c.description LIKE ?)";
-            String like = "%" + keyword.strip() + "%";
+            String like = LikePatterns.contains(keyword);
             arguments.add(like);
             arguments.add(like);
             arguments.add(like);

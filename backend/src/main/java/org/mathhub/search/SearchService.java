@@ -2,6 +2,7 @@ package org.mathhub.search;
 
 import java.util.List;
 import java.util.Set;
+import org.mathhub.api.LikePatterns;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,16 +24,16 @@ public class SearchService {
         if (query.length() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "搜索关键词不能超过 100 个字符。");
         }
-        if (!query.isEmpty() && type != null && !type.isBlank() && !TYPES.contains(type)) {
+        String selected = type == null || type.isBlank() ? null : type.strip();
+        if (selected != null && !TYPES.contains(selected)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "搜索类型无效。");
         }
-        String selected = type == null || type.isBlank() ? null : type;
-        boolean all = selected == null;
-        boolean admin = user.getRoleCodes().contains("admin");
-        String like = "%" + query + "%";
         if (query.isEmpty()) {
             return new SearchResult("", List.of(), List.of(), List.of(), List.of(), List.of());
         }
+        boolean all = selected == null;
+        boolean admin = user.getRoleCodes().contains("admin");
+        String like = LikePatterns.contains(query);
         return new SearchResult(query,
                 all || "course".equals(selected) ? courses(like, safeLimit, user, admin) : List.of(),
                 all || "resource".equals(selected) ? resources(like, safeLimit, user, admin) : List.of(),
