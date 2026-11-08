@@ -352,6 +352,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend ai-service
 - 聊天问题会写入 chat_messages（属预期设计，用于会话历史与引用核对）；用户数据仅本人与管理员可见。提醒使用者不要输入身份证号、银行卡等无关敏感信息。
 - 日志轮转：`docker-compose.prod.yml` 为四个服务统一设置 Docker `json-file` 驱动，`max-size=20m`、`max-file=5`，单容器最多约 100 MB；Nginx 的 access/error 日志改为写 stdout/stderr，由 Docker 统一轮转，不再在容器内无限增长。
 - 查看：`docker compose -f docker-compose.prod.yml logs --tail=100 backend web`；确认轮转生效：`docker inspect mathhub-prod-web --format '{{json .HostConfig.LogConfig}}'`。
+- 分页兼容指标：`mathhub.pagination.legacy`（Micrometer Counter，tag `endpoint`）由后端记录，Nginx 已代理 `/actuator/`；仅 `ROLE_ADMIN` 可读。管理员登录后访问 `/actuator/metrics/mathhub.pagination.legacy` 可看到 COUNT 与端点标签，作为 D5 移除兼容分支的依据。
 
 ### 9.2 隐私与数据
 

@@ -68,8 +68,8 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **99 例通过**（B1 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、多参数错误结构与错误映射） |
-| 前端单测 | `cd frontend; npm run test:unit` | **24 例通过**（渲染、路由守卫、助手会话、分页组合函数与分页条） |
+| 后端单测 | `cd backend; mvn test` | **107 例通过**（B2 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、多参数错误结构与错误映射） |
+| 前端单测 | `cd frontend; npm run test:unit` | **26 例通过**（渲染、路由守卫、助手会话、分页组合函数、分页条与分页 helper） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过 |
 | 生产镜像 | `docker compose -f docker-compose.prod.yml build` | backend / web / ai-service 全部构建成功 |
@@ -308,6 +308,71 @@
 - `2852eca feat: add offset pagination to course and resource lists`（后端、前端、测试与 E2E）。
 - 契约 v0.2：`13533b8 docs: adopt pagination decisions and migration gates`。
 - `4c85962 fix: report all invalid pagination fields`（多参数错误合并；补 2 例测试）。
+
+## 11. Phase 11 B2 分页收尾（2026-11-08）
+
+### 11.1 交付范围
+
+| 端点 | 变更 | 稳定排序 |
+|---|---|---|
+| `GET /api/v1/chat/sessions` | page/size + envelope，legacy 数组保留 | `created_at DESC, id DESC` |
+| `GET /api/v1/admin/users` | page/size + envelope；角色查询限定当前页用户 | `id ASC` |
+| `GET /api/v1/competitions/{slug}/items` | page/size + envelope；year/type 与分页同时生效（C14） | `year DESC, item_type ASC, id ASC` |
+| `GET /api/v1/admin/audit` | 参数统一为 `PageQuery`；非法值由截断改为 400（D2） | 既有 `created_at DESC, id DESC` |
+
+配套：
+
+- 新增 `PaginationMetrics`（Micrometer Counter `mathhub.pagination.legacy`，tag `endpoint`），Admin 可读 `/actuator/metrics/mathhub.pagination.legacy`；Nginx 增加只读 `/actuator/` 代理，Spring Security 限定 `ROLE_ADMIN`。
+- 前端调用方全部改为显式 `page/size`：首页、学生/教师仪表盘、资源管理、知识管理、图谱、助手、管理员、竞赛详情。
+- 竞赛详情改为服务端筛选 + 分页（每页 10 条，选项来自一次 size=100 的全量条目请求）。
+- 结算型页面（首页/仪表盘/管理员/助手/资源管理/知识管理）使用 `size=100` 的 bounded slice；契约 13.3 允许，后续规模增长再引入 summary 端点或分页 UI。
+- DTO、数据库、业务鉴权未改；无迁移。
+
+### 11.2 契约实测
+
+| 请求 | 结果 |
+|---|---|
+| `GET /chat/sessions` | 200 数组（教师 0 条；学生回归中 2 条） |
+| `GET /chat/sessions?page=0&size=1` | 200，`page=0,size=1,total=2`，items≤1 |
+| `GET /admin/users` | 200 数组，9 人 |
+| `GET /admin/users?page=0&size=3` | 200，`total=9`，本页 3 人，角色字段完整 |
+| `GET /competitions/cmcm/items` | 200 数组，8 条 |
+| `GET /competitions/cmcm/items?year=2024&type=problem&page=0&size=2` | 200，`total=2`，items 2 条且 year/type 正确 |
+| `GET /admin/audit` | 200，`page=0,size=20,total=20` |
+| `GET /admin/audit?page=1&size=2` | 200，`page=1,size=2,total=20`，items 2 条 |
+| `GET /admin/audit?size=101` | 400，`details.size`（D2 生效） |
+| `GET /actuator/metrics/mathhub.pagination.legacy` | 200（admin），COUNT=22，tags 覆盖 5 个列表端点 |
+
+### 11.3 Legacy 计数与 D5 闸门
+
+- 指标初始快照（E2E 结束后）：`COUNT=22`，`endpoint` 标签为
+  `GET /api/v1/courses`、`GET /api/v1/courses/{courseId}/resources`、`GET /api/v1/chat/sessions`、`GET /api/v1/admin/users`、`GET /api/v1/competitions/{slug}/items`。
+- 仓库内调用方已全部迁移（grep 无裸列表调用）；计数尚未归零，原因是回归脚本会**故意**调用 legacy 分支验证兼容性。
+- 因此 **B2 不删除 legacy 分支**：需满足 D5 三项闸门（调用方清零、一个发布周期、计数为 0）。生产发布后观察指标，再单独提交移除分支。
+
+### 11.4 测试与构建
+
+| 层 | 命令 | 结果 |
+|---|---|---|
+| 后端 | `cd backend; mvn test` | **107 例通过 / 0 失败**（B2 新增 8：Chat 3、Admin 2、Audit 1、Catalog 1、PaginationMetrics 1） |
+| 前端单测 | `cd frontend; npm run test:unit` | **26 例通过**（新增分页 helper 2 例） |
+| 前端构建 | `cd frontend; npm run build` | `vue-tsc` + Vite 通过 |
+| E2E | `npm run test:e2e` | **18 passed / 0 failed / 0 skipped**（新增会话、管理员用户、竞赛过滤 total、legacy 指标 4 条） |
+| 页面烟测 | 学生 5 页、教师 3 页、管理员 1 页 | 1440px 无横向溢出；首页/仪表盘/资源/知识/图谱数据正常；控制台无应用错误 |
+| 竞赛 UI | `/competitions/cmcm` | “共 8 条”，年份筛选后“共 3 条”，每页 10 条；截图 `competition-pagination-1440.png` |
+
+### 11.5 兼容与边界
+
+- 四个端点 legacy 数组均保留；`size` 单独出现即 envelope；审计始终 envelope。
+- 管理员用户与助手会话使用 `size=100` 的 bounded slice，未启用分页条；当前数据量小，避免角色计数与侧栏体验退化。
+- `/api/v1/users?role=` 是成员候选目录，不在分页契约 1.3 范围内，保持数组。
+- 真实 SQL 的 total/排序稳定性仍由本地 MySQL + E2E 覆盖；CI 契约层不连数据库。
+- 生产栈未重建；`/actuator/` 代理与指标需下次镜像发布后生效。
+
+### 11.6 提交
+
+- `a165bf0 feat: paginate remaining lists and expose legacy metrics`（后端、前端、E2E、Nginx）。
+- 本验收记录与截图单独提交。
 
 ## 附录 A：复现命令
 

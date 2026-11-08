@@ -22,6 +22,7 @@
 | `assistant-citations-1440.png` | PDF 第 1 页与 PPTX 第 2 张幻灯片引用 | 1440 |
 | `pagination-courses-1440.png` / `pagination-courses-390.png` | 课程目录分页条 | 1440 / 390 |
 | `pagination-resources-1440.png` / `pagination-resources-390.png` | 课程资料分页条 | 1440 / 390 |
+| `competition-pagination-1440.png` | 竞赛赛题/论文分页与筛选 | 1440 |
 | `assistant-390.png` | AI 助手移动端 | 390 |
 | `teacher-feedback-1440.png` | 教师问答反馈概览 | 1440 |
 | `admin-users-1440.png` / `admin-users-390.png` | 管理员账号与角色 | 1440 / 390 |

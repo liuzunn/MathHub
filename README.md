@@ -4,7 +4,7 @@ MathHub is a graduation project for mathematical modeling courses and competitio
 
 ## Current phase
 
-Phase 11: pagination and platform hardening. B1 adds offset pagination to `GET /courses` and `GET /courses/{id}/resources` with a legacy-array compatibility window, stable `id` tie-breakers, and 400 validation for page/size. The contract, endpoint matrix and removal gates are in [docs/Pagination-Contract.md](docs/Pagination-Contract.md); verification is in `docs/Acceptance-Checklist.md` section 10. B2 migrates the remaining lists (sessions, admin users, competition items, audit) and removes the legacy branch after the recorded gates.
+Phase 11: pagination and platform hardening. B1 added offset pagination to `GET /courses` and `GET /courses/{id}/resources`; B2 extends it to chat sessions, admin users, competition items and audit validation, migrates every in-repo caller, and exposes an admin-only `mathhub.pagination.legacy` counter for the D5 removal gate. The legacy array branch remains until the gate is met. The contract and endpoint matrix are in [docs/Pagination-Contract.md](docs/Pagination-Contract.md); verification is in `docs/Acceptance-Checklist.md` sections 10–11.
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. The home page reads competitions from `/api/v1/competitions` and, for signed-in users, shows their real courses (signed-out visitors see labeled example course cards). The small graph preview on the home page is a static illustration, while `/graph` reads live data; `admin` accounts now have a user-management and audit workspace at `/admin`.
 
@@ -78,7 +78,7 @@ The bootstrap only creates the account when that username does not already exist
 `.github/workflows/ci.yml` runs on pushes and pull requests to `phase-2-identity-auth` and `main`:
 
 - **Backend tests** — JDK 21 with Maven cache, `mvn -B test` (all 76 controller/service tests are database-free and mock external services).
-- **Frontend unit tests + build** — Node 22 with npm cache, `npm ci`, `npm run test:unit` (24 Vitest cases for the answer renderer, router guard, assistant session state, and pagination), then `npm run build`; the `dist` bundle is uploaded as an artifact.
+- **Frontend unit tests + build** — Node 22 with npm cache, `npm ci`, `npm run test:unit` (26 Vitest cases for the answer renderer, router guard, assistant session state, and pagination), then `npm run build`; the `dist` bundle is uploaded as an artifact.
 - **E2E smoke (optional)** — only runs when the repository variable `MATHHUB_E2E_URL` is set to a reachable environment; provide `MATHHUB_STUDENT_*`, `MATHHUB_TEACHER_*` and `MATHHUB_ADMIN_*` secrets. Without those credentials the suite marks role-specific cases as `SKIP` instead of passing silently.
 
 The workflow needs neither MySQL nor Ollama. Run the full interaction suite locally against a running stack as described in [frontend/e2e/README.md](frontend/e2e/README.md).
