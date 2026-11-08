@@ -68,7 +68,7 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **97 例通过**（B1 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验与错误结构） |
+| 后端单测 | `cd backend; mvn test` | **99 例通过**（B1 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、多参数错误结构与错误映射） |
 | 前端单测 | `cd frontend; npm run test:unit` | **24 例通过**（渲染、路由守卫、助手会话、分页组合函数与分页条） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过 |
@@ -284,11 +284,13 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端 | `cd backend; mvn test` | **97 例通过 / 0 失败**（新增 21：PageQuery 8、Course 7、Resource 4、Catalog 1、Audit 1） |
+| 后端 | `cd backend; mvn test` | **99 例通过 / 0 失败**（新增 23：PageQuery 9、Course 8、Resource 4、Catalog 1、Audit 1） |
 | 前端单测 | `cd frontend; npm run test:unit` | **24 例通过**（新增 8：usePagination 4、PaginationBar 4） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc` + Vite 通过 |
 | E2E | `npm run test:e2e` | **14 passed / 0 failed / 0 skipped**（新增 3 条分页用例） |
 | 移动端 | 390px 打开课程目录与课程详情 | 文档级横向溢出 false；分页条显示“共 1 条”/“共 4 条”，上下页禁用状态正确 |
+
+复核补充（2026-11-08，Lead 独立复跑）：`mvn test` **99 例通过**、`npm run test:unit` **24 例通过**、`npm run build` 通过、E2E **14 passed / 0 failed / 0 skipped**；dev API 实测 legacy 数组、envelope、`size` 单独触发、双页无交集、空页 `total` 保留、`page/size/year` 非法均 400；多参数非法时 `details` 同时包含 `page` 与 `size`（见提交 `4c85962`）。
 
 分页截图：`pagination-courses-1440.png`、`pagination-courses-390.png`、`pagination-resources-1440.png`、`pagination-resources-390.png`。
 
@@ -299,11 +301,13 @@
 - 审计端点在 B2 前仍为静默截断（D2 决议为 B2 改 400）；其余四个列表仍走 legacy，待 B2。
 - B1 未改 DTO/数据库/鉴权；CI 契约层覆盖 HTTP 行为，真实 SQL 的 total 与双页稳定性由本地 MySQL 验证，CI 无法自动覆盖。
 - C14（分页 + 既有过滤参数）作用于 B2 的 `year/type/action` 端点；B1 的课程/资源端点没有该类过滤参数，因此未新增 C14，待 B2 补齐。
+- 多参数非法（如 page=abc&size=101）必须一次列全 details；B1 已补测试与实现，避免只报第一个字段。
 
 ### 10.6 提交
 
 - `2852eca feat: add offset pagination to course and resource lists`（后端、前端、测试与 E2E）。
 - 契约 v0.2：`13533b8 docs: adopt pagination decisions and migration gates`。
+- `4c85962 fix: report all invalid pagination fields`（多参数错误合并；补 2 例测试）。
 
 ## 附录 A：复现命令
 

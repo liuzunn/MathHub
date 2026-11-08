@@ -391,7 +391,7 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 3. **Service 形态**：Service 返回 PageResponse；legacy 路径只取 items，不执行 count；分页路径 count 与列表使用同一 WHERE/鉴权条件。
 4. **排序兜底**：id 与主排序同向（如 created_at DESC, id DESC；title ASC, id ASC）；单一 id 排序用 id ASC。
 5. **兼容计数**：legacy 模式记录计数（DEBUG 日志或轻量指标，含 endpoint），作为 D5 的移除依据；不得在响应里新增 Deprecation 头。
-6. **测试分层**：CI 以 @WebMvcTest 契约层（C1–C14）为主；真实 SQL 的 total/双页稳定性用本地 MySQL 集成测试与 E2E 兜底，并在验收清单记录命令。
+6. **测试分层**：CI 以 @WebMvcTest 契约层（C1–C13；C14 自 B2 起，B1 两个端点没有 year/type/action 过滤参数）为主；真实 SQL 的 total/双页稳定性用本地 MySQL 集成测试与 E2E 兜底，并在验收清单记录命令。
 7. **范围控制**：B1 不改 DTO、不改数据库、不改鉴权；前端只迁移课程目录与课程详情资源两个页面。
 
 ### 13.3 仓库内调用方清单（legacy 移除前必须全部迁移）
@@ -411,7 +411,7 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 
 1. PageRequest/PageResponse + 参数解析 + 400 映射（先写测试）；
 2. 课程、课程资源 count/limit/offset 与稳定排序；
-3. 契约测试 C1–C14（两端点）+ 本地集成双页校验；
+3. 契约测试 C1–C13（两端点）+ 本地集成双页校验（C14 于 B2 补齐）；
 4. 前端 usePagination + PaginationBar，迁移课程目录与课程详情资源；
 5. E2E 翻页用例（12+），更新验收清单与发布说明，CI 绿后提交。
 
