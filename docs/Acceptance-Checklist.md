@@ -368,6 +368,16 @@
 - `/api/v1/users?role=` 是成员候选目录，不在分页契约 1.3 范围内，保持数组。
 - 真实 SQL 的 total/排序稳定性仍由本地 MySQL + E2E 覆盖；CI 契约层不连数据库。
 - 生产栈未重建；`/actuator/` 代理与指标需下次镜像发布后生效。
+- 资源管理/知识管理使用 `size=100` 的 bounded slice；课程资源超过 100 份时教师只能看到前 100 份，后续需在 B3 补分页或 summary 端点。
+- 竞赛详情的年份/类型选项来自一次 `size=100` 请求，条目超过 100 时筛选项可能不全；当前数据量（22 条）不受影响。
+
+### 11.7 独立复核（2026-11-08，Lead）
+
+- 本地复跑：`mvn test` **107 例通过 / 0 失败**；`npm run test:unit` **26 例通过**；`npm run build` 通过；E2E **18 passed / 0 failed / 0 skipped**。
+- 契约复核：会话 legacy 数组 2 条 / paged `total=2,items=1`；管理员用户 legacy 9 人 / paged `total=9,本页3`；竞赛条目 legacy 8 条 / `year=2024&type=problem&page=0&size=2` → `total=2` 且 year/type 正确；审计默认 `0/20,total=20`，`size=101` → 400 `details.size`。
+- 指标复核：`/actuator/metrics/mathhub.pagination.legacy` 对 admin 返回 COUNT，连续两次 legacy 调用后 **30→32**；学生 403、匿名 401；`endpoint` tag 覆盖列表端点。
+- 结论：B2 通过；legacy 分支按 D5 保留，等待生产周期内计数归零与调用方清零后再单独移除。
+
 
 ### 11.6 提交
 
