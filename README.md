@@ -1,6 +1,6 @@
 # MathHub
 
-MathHub is a graduation project for mathematical modeling courses and competitions. Product scope and acceptance criteria are in [the implementation document](docs/MathHub-实施文档.md); list pagination is specified in [docs/Pagination-Contract.md](docs/Pagination-Contract.md) (draft for review); development rules are in [AGENTS.md](AGENTS.md).
+MathHub is a graduation project for mathematical modeling courses and competitions. Product scope and acceptance criteria are in [the implementation document](docs/MathHub-实施文档.md); list pagination is specified in [docs/Pagination-Contract.md](docs/Pagination-Contract.md) (approved v0.2; see its section 13 for decisions); development rules are in [AGENTS.md](AGENTS.md).
 
 ## Current phase
 

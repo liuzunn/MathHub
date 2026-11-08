@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档状态 | **待评审（Draft v0.1）** |
+| 文档状态 | **已评审通过（v0.2）**；评审决议与实施约束见第 13 节 |
 | 适用范围 | Phase 11 B1 / B2 列表分页 |
 | 生效条件 | 评审通过后随 B1 后端实现一起生效；评审前不改任何接口 |
 | 关联文档 | `docs/Phase-11-Plan.md` 3.2–3.6、`docs/MathHub-实施文档.md` API 章节 |
@@ -126,9 +126,7 @@
 | `GET /courses?page=` | paged（非法） | 400 |
 | `GET /admin/audit` | 始终 paged | 已是 envelope，不适用 legacy |
 
-> 上表按 **D1 建议值**（任一参数出现即分页）编写；若评审采用备选（仅 `page` 触发），`size` 单独出现应返回 400，表格相应调整，不得静默忽略。
-
-> **决策 D1（待评审）**：3.2 草案写的是“未出现 `page` 时返回旧数组”。本稿建议改为“**任一参数出现即进入分页模式**”，理由是 `size` 单独出现时若返回数组会被静默忽略，违反最小惊讶原则。若评审坚持原文，则 `size` 单独出现必须返回 400，不能忽略；二者择一，不得留空。
+> **决策 D1（已采纳，2026-11-08）**：任一 page/size 参数出现即进入分页模式；v0.1 提到的“仅 page 触发、size 单独出现返回 400”备选方案不再使用。理由：size 单独出现时返回数组会被静默忽略，违反最小惊讶原则。
 
 ### 4.2 旧数组的排序变化
 
@@ -144,6 +142,8 @@
 | B1 起 | 后端支持两种模式；前端先迁移课程、资源 | 两个页面 E2E 通过 |
 | B2 | 迁移会话、用户、竞赛条目；审计对齐 | 仓库内所有调用方均显式传参 |
 | B2 结束 | 删除 legacy 分支，数组响应不再返回 | 至少一个发布周期 + 验收清单登记 |
+
+> **决策 D5（已采纳）**：移除 legacy 分支必须同时满足：① 13.3 的仓库内调用方全部显式传参；② 服务端 legacy 调用计数在一个发布周期内为 0；③ 验收清单登记。任一不满足则顺延，不得仅凭计划日期删除。
 
 ### 4.4 部署与回滚顺序
 
@@ -258,7 +258,8 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 - [ ] 稳定排序按第 5 节矩阵落地；`ORDER BY` 追加 `id`。
 - [ ] `courses` 的 `DISTINCT` 与 count 语义对齐。
 - [ ] `admin/users` 的角色查询改为按当前页 id 集合查询。
-- [ ] 不新增数据库迁移；若 `EXPLAIN` 显示资源列表 filesort 明显，另立 B1.1 评估 `resources(course_id, created_at, id)` 索引。
+- [ ] Controller 负责模式判定；Service 统一返回 PageResponse，legacy 模式仅取 items 且不执行 count 查询（避免无谓开销）。
+- [ ] 不新增数据库迁移；B1 必须对课程资源列表执行 EXPLAIN 并把结果记录到验收清单；若 filesort/扫描行数明显，另立 B1.1 评估 resources(course_id, created_at, id) 索引（D6）。
 
 ### 7.2 后端（B2）
 
@@ -272,6 +273,9 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 - [ ] 新增 `usePagination`：`page,size,total,items,loading,error,load(),next(),prev(),reset()`；请求显式带 `page`/`size`。
 - [ ] 新增 `PaginationBar.vue`：显示“共 N 条”、上一页/下一页、当前页/总页数；`aria-label`、键盘可达、390px 不溢出。
 - [ ] 课程目录、课程详情资源列表迁移；空态、错误态、加载态不回归。
+- [ ] usePagination 用 AbortController 丢弃过期响应，快速翻页不得让旧响应覆盖新页。
+- [ ] PaginationBar 在 total ≤ size 时仍显示“共 N 条”，上/下页按钮禁用；显示当前页/总页数。
+- [ ] 兼容期对数组响应保留 Array.isArray 解析；B2 删除。
 - [ ] 兼容期保留对数组响应的解析（`Array.isArray`），B2 删除。
 - [ ] URL 查询参数同步可后置，不阻塞 B1。
 
@@ -308,6 +312,7 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 | C11 | 连续两页 | 两页无交集，并集大小 = `min(total, 2*size)` | 本地集成 / E2E |
 | C12 | 未登录/无权限 | 401/403 结构与改造前一致 | Controller 契约 |
 | C13 | 元素 DTO | 字段与改造前完全一致 | Controller 契约（快照） |
+| C14 | 分页 + 既有过滤参数（year/type/action） | 过滤仍生效，total 为过滤后数量 | Controller/集成 |
 
 ### 8.2 端点覆盖
 
@@ -348,7 +353,7 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 | 大 offset 性能 | 深页变慢 | 当前数据量小；文档标注后续 keyset/summary 方案 |
 | 参数存在性判断错误 | `size` 单独出现被忽略 | 使用原始查询参数判定；C2/C3 覆盖 |
 
-## 11. 待评审决策
+## 11. 决策项（已评审，见第 13 节）
 
 | 编号 | 议题 | 建议 | 备选 |
 |---|---|---|---|
@@ -364,3 +369,55 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v0.1 | 2026-11-08 | 首版草案：envelope、兼容规则、端点矩阵、迁移清单、测试矩阵、待评审决策 |
+| v0.2 | 2026-11-08 | 评审通过：D1–D6 决议、调用方清单与 legacy 移除闸门、参数错误映射、Service 返回形态、AbortController、C14、D6 的 EXPLAIN 要求 |
+
+## 13. 评审决议与实施约束（2026-11-08）
+
+### 13.1 D1–D6 决议
+
+| 编号 | 议题 | 决议 |
+|---|---|---|
+| D1 | 模式触发条件 | **采纳建议**：任一 page/size 出现即 envelope；size 单独出现不得返回数组 |
+| D2 | 审计非法参数 | **采纳**：B2 起与其它端点一致返回 400；发布说明标注行为变化 |
+| D3 | 默认值与上限 | **采纳**：size 默认 20、上限 100；page 默认 0 |
+| D4 | 范围外清单 | **采纳** 1.3；competitions/tools 目录、成员、图谱、会话消息、教师反馈不纳入 B1/B2 |
+| D5 | legacy 移除时点 | **采纳并加闸门**：B2 结束 + 一个发布周期 + 调用方清零 + legacy 计数为 0 |
+| D6 | 资源列表索引 | **采纳**：B1 不加索引，但必须记录 EXPLAIN；filesort/扫描行数异常时另立 B1.1 |
+
+### 13.2 实施约束（覆盖 7.1/7.3 的补充）
+
+1. **错误映射**：B1 先补 MethodArgumentTypeMismatchException（以及手动解析的 NumberFormatException）→ 400 VALIDATION_FAILED，details 键为参数名；同时覆盖既有 year、actorId。禁止落到 500。
+2. **参数判定**：Controller 用原始字符串参数（或 HttpServletRequest）判断“是否出现”，不得用 Integer 默认值反推；空串、空白串、重复参数按 3.3 与 4.1 处理。
+3. **Service 形态**：Service 返回 PageResponse；legacy 路径只取 items，不执行 count；分页路径 count 与列表使用同一 WHERE/鉴权条件。
+4. **排序兜底**：id 与主排序同向（如 created_at DESC, id DESC；title ASC, id ASC）；单一 id 排序用 id ASC。
+5. **兼容计数**：legacy 模式记录计数（DEBUG 日志或轻量指标，含 endpoint），作为 D5 的移除依据；不得在响应里新增 Deprecation 头。
+6. **测试分层**：CI 以 @WebMvcTest 契约层（C1–C14）为主；真实 SQL 的 total/双页稳定性用本地 MySQL 集成测试与 E2E 兜底，并在验收清单记录命令。
+7. **范围控制**：B1 不改 DTO、不改数据库、不改鉴权；前端只迁移课程目录与课程详情资源两个页面。
+
+### 13.3 仓库内调用方清单（legacy 移除前必须全部迁移）
+
+| 端点 | 当前前端调用方 | B1 | B2 |
+|---|---|---|---|
+| GET /courses | DirectoryPage、HomePage、StudentDashboardPage、TeacherDashboardPage、ResourceManagerPage、CourseDetailPage（课程头部） | 课程目录 | 其余全部 |
+| GET /courses/{id}/resources | CourseDetailPage、ResourceManagerPage、StudentDashboardPage、TeacherDashboardPage、KnowledgeManagerPage | 课程详情 | 其余全部 |
+| GET /chat/sessions | AssistantPage、StudentDashboardPage | — | 全部 |
+| GET /admin/users | AdminDashboardPage、CourseDetailPage（成员候选） | — | 全部 |
+| GET /admin/audit | AdminDashboardPage | — | 全部 |
+| GET /competitions/{slug}/items | CompetitionDetailPage | — | 全部 |
+
+> B2 退出条件：上表“B2”列全部迁移，仓库内 grep 不再有未带 page/size 的调用（首页/仪表盘的少量计数型请求可改为显式 size=100 或新 summary 端点，需在 B2 说明）。
+
+### 13.4 B1 执行顺序
+
+1. PageRequest/PageResponse + 参数解析 + 400 映射（先写测试）；
+2. 课程、课程资源 count/limit/offset 与稳定排序；
+3. 契约测试 C1–C14（两端点）+ 本地集成双页校验；
+4. 前端 usePagination + PaginationBar，迁移课程目录与课程详情资源；
+5. E2E 翻页用例（12+），更新验收清单与发布说明，CI 绿后提交。
+
+### 13.5 遗留风险
+
+- 本地 E2E 依赖演示账号与运行中的 dev 栈；CI 只跑契约层，真实 SQL 的 total/排序稳定性无法在 CI 自动验证（文档 8.2 已注明）。
+- legacy 调用计数需要实现，否则 D5 闸门缺少证据；B1 可先落日志，B2 决定指标形态。
+- 竞赛条目 year IS NULL 的排序依赖 MySQL 默认（DESC 时 NULL 最后）；若未来接入其它数据库需显式 NULLS LAST。
+- 首页/仪表盘对 /courses 的调用可能只需要少量数据，B2 迁移时应评估 “size=100 + 前端切片” 是否合适，必要时另立 summary 端点。
