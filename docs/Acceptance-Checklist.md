@@ -225,6 +225,8 @@
 
 | CI 工作流 | ✅（首次远程运行待触发） | 新增 `.github/workflows/ci.yml`：后端 `mvn -B test`、前端 `npm ci && npm run build`、可选 E2E（`MATHHUB_E2E_URL` 仓库变量触发）；本地已在无数据库环境验证 76 例通过 |
 | Markdown 图片外链硬化 | ✅ | `answerRenderer` 禁用 `image` 规则，`![alt](url)` 不再生成远程 `<img>`；esbuild + Node 断言：无 `<img>`/`src`、KaTeX 正常、XSS 仍被转义 |
+| E2E 本地复跑（2026-11-08） | ✅ | 启动开发栈（MySQL/AI/Ollama/后端/Vite）后执行 `npm run test:e2e`：**11 passed / 0 failed / 0 skipped**；含助手 LaTeX 渲染（KaTeX 6 节点）、资源拖放/预览/撤回确认、管理员审计与自我保护、登录限速 |
+| CI 首次远程运行 | ⏳ | `.github/workflows/ci.yml` 已推送；仓库为私有，本地无法用 API 读取 Actions 状态，需在 GitHub Actions 页面确认首次运行 |
 > 仓库内 E2E 需要三个角色的账号环境变量，缺少时对应用例标记 `SKIP` 而不是误报通过；详见 `frontend/e2e/README.md`。
 
 ### 9.7 结论与边界
