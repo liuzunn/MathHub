@@ -367,7 +367,7 @@
 - 管理员用户与助手会话使用 `size=100` 的 bounded slice，未启用分页条；当前数据量小，避免角色计数与侧栏体验退化。
 - `/api/v1/users?role=` 是成员候选目录，不在分页契约 1.3 范围内，保持数组。
 - 真实 SQL 的 total/排序稳定性仍由本地 MySQL + E2E 覆盖；CI 契约层不连数据库。
-- 生产栈未重建；`/actuator/` 代理与指标需下次镜像发布后生效。
+- 生产栈已重建并验证（2026-11-08）：`8081` 健康、前端 bundle 与本地一致；`/courses?page=0&size=1` envelope、竞赛条目分页、审计 `size=101` 400、`/actuator/metrics/mathhub.pagination.legacy` 对 admin 200 / 匿名 401 均通过。
 - 资源管理/知识管理使用 `size=100` 的 bounded slice；课程资源超过 100 份时教师只能看到前 100 份，后续需在 B3 补分页或 summary 端点。
 - 竞赛详情的年份/类型选项来自一次 `size=100` 请求，条目超过 100 时筛选项可能不全；当前数据量（22 条）不受影响。
 
