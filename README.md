@@ -66,6 +66,16 @@ mvn spring-boot:run
 
 The bootstrap only creates the account when that username does not already exist. The browser API uses an HTTP-only session cookie and CSRF token; Vite proxies `/api` to port 8080 during development.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to `phase-2-identity-auth` and `main`:
+
+- **Backend tests** — JDK 21 with Maven cache, `mvn -B test` (all 76 controller/service tests are database-free and mock external services).
+- **Frontend build** — Node 22 with npm cache, `npm ci` and `npm run build`; the `dist` bundle is uploaded as an artifact.
+- **E2E smoke (optional)** — only runs when the repository variable `MATHHUB_E2E_URL` is set to a reachable environment; provide `MATHHUB_STUDENT_*`, `MATHHUB_TEACHER_*` and `MATHHUB_ADMIN_*` secrets. Without those credentials the suite marks role-specific cases as `SKIP` instead of passing silently.
+
+The workflow needs neither MySQL nor Ollama. Run the full interaction suite locally against a running stack as described in [frontend/e2e/README.md](frontend/e2e/README.md).
+
 ## Deployment
 
 A production-style single-machine stack is defined in `docker-compose.prod.yml`. Only the Nginx web service publishes a port (`${WEB_PORT:-8081}`) and it proxies `/api` to Spring Boot; MySQL, the AI service, and the backend stay on the internal Docker network. See [docs/Deployment.md](docs/Deployment.md) for build/run/backup/restore, [docs/Acceptance-Checklist.md](docs/Acceptance-Checklist.md) for the verification record, and [docs/examples/nginx-https.conf.example](docs/examples/nginx-https.conf.example) for the HTTPS reverse-proxy sample.

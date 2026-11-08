@@ -27,6 +27,10 @@ npm run test:e2e
 
 缺少某个角色账号时，该角色的用例标记为 `SKIP`，不会误报通过；任何失败以退出码 1 结束，并把截图写入 `frontend/test-results/`。
 
+## CI
+
+仓库根目录的 `.github/workflows/ci.yml` 在推送/PR 时运行后端测试与前端构建。E2E 任务仅在仓库变量 `MATHHUB_E2E_URL` 指向一个可访问环境时运行，账号通过 `MATHHUB_*_USER` / `MATHHUB_*_PASSWORD` Secrets 注入；缺少账号时用例标记 SKIP。本地仍按上面的命令运行完整 11 条。
+
 ## 覆盖清单
 
 | 用例 | 角色 | 说明 |

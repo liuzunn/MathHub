@@ -3,6 +3,8 @@ import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true })
+// Answers must not trigger remote image requests (tracking pixels); images are not needed for math.
+markdown.disable('image')
 
 const defaultLinkOpen = markdown.renderer.rules.link_open
 markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {

@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [phase-2-identity-auth, main]
+  pull_request:
+    branches: [phase-2-identity-auth, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests (Maven)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run controller and service tests
+        run: mvn -B test
+
+  frontend:
+    name: Frontend build (Vue + TypeScript)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Type-check and build
+        run: npm run build
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  e2e:
+    name: E2E smoke (optional)
+    if: ${{ vars.MATHHUB_E2E_URL != '' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      MATHHUB_WEB_URL: ${{ vars.MATHHUB_E2E_URL }}
+      MATHHUB_STUDENT_USER: ${{ secrets.MATHHUB_STUDENT_USER }}
+      MATHHUB_STUDENT_PASSWORD: ${{ secrets.MATHHUB_STUDENT_PASSWORD }}
+      MATHHUB_TEACHER_USER: ${{ secrets.MATHHUB_TEACHER_USER }}
+      MATHHUB_TEACHER_PASSWORD: ${{ secrets.MATHHUB_TEACHER_PASSWORD }}
+      MATHHUB_ADMIN_USER: ${{ secrets.MATHHUB_ADMIN_USER }}
+      MATHHUB_ADMIN_PASSWORD: ${{ secrets.MATHHUB_ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run interaction suite against the configured environment
+        run: npm run test:e2e

@@ -223,6 +223,8 @@
 | 仓库内 E2E | ✅ | 新增 `frontend/e2e/`（11 条用例）与 `npm run test:e2e`；匹配版 Chromium 1254 安装到 `D:\AppData\Local\ms-playwright`（经 npmmirror 镜像下载），实测 **11 passed / 0 failed / 0 skipped**；无浏览器时自动回退系统 Edge |
 | 渲染修复复核 | ✅ | Edge 中历史 LaTeX 回答生成 6 个 KaTeX 节点、8 处粗体、2 个列表，无 `\[`/`\(` 残留；截图 `assistant-render-edge-1440.png` |
 
+| CI 工作流 | ✅（首次远程运行待触发） | 新增 `.github/workflows/ci.yml`：后端 `mvn -B test`、前端 `npm ci && npm run build`、可选 E2E（`MATHHUB_E2E_URL` 仓库变量触发）；本地已在无数据库环境验证 76 例通过 |
+| Markdown 图片外链硬化 | ✅ | `answerRenderer` 禁用 `image` 规则，`![alt](url)` 不再生成远程 `<img>`；esbuild + Node 断言：无 `<img>`/`src`、KaTeX 正常、XSS 仍被转义 |
 > 仓库内 E2E 需要三个角色的账号环境变量，缺少时对应用例标记 `SKIP` 而不是误报通过；详见 `frontend/e2e/README.md`。
 
 ### 9.7 结论与边界
