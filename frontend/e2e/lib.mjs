@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 
 export const baseUrl = process.env.MATHHUB_WEB_URL || 'http://localhost:5173'
+export const apiBaseUrl = process.env.MATHHUB_API_URL || 'http://localhost:8080'
 
 const accountSpecs = {
   student: ['MATHHUB_STUDENT_USER', 'MATHHUB_STUDENT_PASSWORD'],

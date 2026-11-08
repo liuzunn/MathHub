@@ -17,6 +17,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.util.List;
 import org.mathhub.api.ApiExceptionHandler;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
+import org.mathhub.api.PaginationMetrics;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.SecurityConfig;
@@ -44,6 +47,9 @@ class AdminUserControllerTest {
     @MockitoBean
     private JdbcUserDetailsService jdbcUserDetailsService;
 
+    @MockitoBean
+    private PaginationMetrics paginationMetrics;
+
     @BeforeEach
     void makeSessionRefreshTransparent() {
         TestPrincipals.stubSessionRefresh(jdbcUserDetailsService);
@@ -65,17 +71,42 @@ class AdminUserControllerTest {
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
     }
 
+    private AdminUserService.AdminUserView adminView() {
+        return new AdminUserService.AdminUserView(1L, "admin", "admin@example.com", "系统管理员", "active",
+                List.of("admin"), Instant.parse("2026-01-02T03:04:05Z").toString());
+    }
+
     @Test
     void adminListsAccountsWithRoles() throws Exception {
-        when(adminUserService.list()).thenReturn(List.of(new AdminUserService.AdminUserView(
-                1L, "admin", "admin@example.com", "系统管理员", "active",
-                List.of("admin"), Instant.parse("2026-01-02T03:04:05Z").toString())));
+        when(adminUserService.list(PageQuery.legacy())).thenReturn(PageResponse.legacy(List.of(adminView())));
 
         mvc.perform(get("/api/v1/admin/users").with(user(TestPrincipals.of(1, "admin", "admin"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].username").value("admin"))
                 .andExpect(jsonPath("$[0].roles[0]").value("admin"))
                 .andExpect(jsonPath("$[0].status").value("active"));
+    }
+
+    @Test
+    void pagedAdminUsersReturnEnvelope() throws Exception {
+        PageQuery query = new PageQuery(true, 0, 5);
+        when(adminUserService.list(query)).thenReturn(PageResponse.of(List.of(adminView()), 9, query));
+
+        mvc.perform(get("/api/v1/admin/users").param("size", "5")
+                        .with(user(TestPrincipals.of(1, "admin", "admin"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(9))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.items[0].username").value("admin"));
+    }
+
+    @Test
+    void invalidAdminUserPageIsRejected() throws Exception {
+        mvc.perform(get("/api/v1/admin/users").param("page", "-2")
+                        .with(user(TestPrincipals.of(1, "admin", "admin"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.page").exists());
     }
 
     @Test

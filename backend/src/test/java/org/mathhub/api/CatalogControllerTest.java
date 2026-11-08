@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mathhub.api.PaginationMetrics;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.SecurityConfig;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ class CatalogControllerTest {
 
     @MockitoBean
     private JdbcUserDetailsService jdbcUserDetailsService;
+
+    @MockitoBean
+    private PaginationMetrics paginationMetrics;
 
     @Test
     void competitionsArePubliclyReadable() throws Exception {
@@ -60,6 +64,27 @@ class CatalogControllerTest {
 
         mvc.perform(get("/api/v1/competitions/missing"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void pagedCompetitionItemsKeepFiltersAndTotal() throws Exception {
+        when(jdbcTemplate.queryForObject(contains("FROM competitions WHERE slug=?"), any(RowMapper.class), eq("cmcm")))
+                .thenReturn(new CatalogController.Competition("cmcm", "全国大学生数学建模竞赛", "组委会", "简介", null));
+        when(jdbcTemplate.queryForObject(contains("COUNT(*)"), eq(Long.class), any(Object[].class))).thenReturn(2L);
+        when(jdbcTemplate.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(new CatalogController.CompetitionItem(
+                        1L, "problem", "2024 年 C 题", 2024, null, null, null)));
+
+        mvc.perform(get("/api/v1/competitions/cmcm/items")
+                        .param("year", "2024")
+                        .param("type", "problem")
+                        .param("page", "0")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.items[0].year").value(2024));
     }
 
     @Test

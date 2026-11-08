@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { siComsol, siJetbrains, siLatex, siOrigin, siPosit, siPython, siWolframmathematica, siZotero } from 'simple-icons'
 import ToolIcon from '../components/icons/ToolIcon.vue'
 import ContentMark from '../components/ContentMark.vue'
+import { pageItems, pageQuery } from '../api/pagination'
 
 type HomeMe = { displayName: string; roles: string[] }
 const me = ref<HomeMe | null>(null)
@@ -107,9 +108,9 @@ const competitions = ref<CompetitionCard[]>([
 ])
 onMounted(async () => {
   try {
-    const coursesResponse = await fetch('/api/v1/courses', { credentials: 'include' })
+    const coursesResponse = await fetch('/api/v1/courses?' + pageQuery(0, 3), { credentials: 'include' })
     if (coursesResponse.ok) {
-      const items = await coursesResponse.json() as Array<{ code: string; title: string; description?: string }>
+      const items = pageItems(await coursesResponse.json() as Array<{ code: string; title: string; description?: string }> | { items: Array<{ code: string; title: string; description?: string }> })
       if (items.length) {
         const palette = ['lavender', 'mint', 'peach']
         courses.value = items.slice(0, 3).map((item, index) => ({

@@ -14,6 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.mathhub.api.ApiExceptionHandler;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
+import org.mathhub.api.PaginationMetrics;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.SecurityConfig;
@@ -40,6 +43,9 @@ class ChatControllerTest {
     @MockitoBean
     private JdbcUserDetailsService jdbcUserDetailsService;
 
+    @MockitoBean
+    private PaginationMetrics paginationMetrics;
+
     @BeforeEach
     void makeSessionRefreshTransparent() {
         TestPrincipals.stubSessionRefresh(jdbcUserDetailsService);
@@ -50,6 +56,39 @@ class ChatControllerTest {
         mvc.perform(get("/api/v1/chat/sessions"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void legacySessionListStaysAnArray() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        when(chatService.list(student, PageQuery.legacy())).thenReturn(PageResponse.legacy(List.of(
+                new ChatService.SessionView(12L, "新对话", "2026-11-07T10:00:00Z"))));
+
+        mvc.perform(get("/api/v1/chat/sessions").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(12));
+    }
+
+    @Test
+    void pagedSessionListReturnsEnvelope() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 0, 5);
+        when(chatService.list(student, query)).thenReturn(PageResponse.of(List.of(
+                new ChatService.SessionView(12L, "新对话", "2026-11-07T10:00:00Z")), 8, query));
+
+        mvc.perform(get("/api/v1/chat/sessions").param("size", "5").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(8))
+                .andExpect(jsonPath("$.size").value(5))
+                .andExpect(jsonPath("$.items[0].id").value(12));
+    }
+
+    @Test
+    void invalidSessionPageIsRejected() throws Exception {
+        mvc.perform(get("/api/v1/chat/sessions").param("page", "-1")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.page").exists());
     }
 
     @Test

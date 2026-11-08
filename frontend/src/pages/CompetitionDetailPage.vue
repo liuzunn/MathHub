@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import PaginationBar from '../components/PaginationBar.vue'
 import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
 import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
+import { usePagination, type PageEnvelope } from '../composables/usePagination'
+import { pageItems, pageQuery } from '../api/pagination'
 
 type Competition = {
   slug: string
@@ -24,12 +27,11 @@ type CompetitionItem = {
 
 const route = useRoute()
 const competition = ref<Competition | null>(null)
-const items = ref<CompetitionItem[]>([])
+const allItems = ref<CompetitionItem[]>([])
 const loading = ref(true)
 const missing = ref(false)
 const error = ref('')
-const itemsLoading = ref(false)
-const itemsError = ref('')
+
 const selectedYear = ref<number | null>(null)
 const selectedType = ref('')
 const previewTarget = ref<PreviewTarget | null>(null)
@@ -37,19 +39,37 @@ const previewTarget = ref<PreviewTarget | null>(null)
 const typeLabels: Record<string, string> = { problem: '赛题', paper: '优秀论文', dataset: '数据集' }
 const availableYears = computed(() => {
   const years = new Set<number>()
-  for (const item of items.value) if (item.year) years.add(item.year)
+  for (const item of allItems.value) if (item.year) years.add(item.year)
   return [...years].sort((left, right) => right - left)
 })
 const availableTypes = computed(() => {
   const types = new Set<string>()
-  for (const item of items.value) types.add(item.itemType)
+  for (const item of allItems.value) types.add(item.itemType)
   return [...types]
 })
-const filteredItems = computed(() =>
-  items.value.filter((item) =>
-    (selectedYear.value === null || item.year === selectedYear.value)
-    && (!selectedType.value || item.itemType === selectedType.value)),
-)
+const {
+  items,
+  total,
+  page,
+  size,
+  loading: itemsLoading,
+  error: itemsError,
+  load: loadItemPage,
+  goTo: goToItemPage,
+  reset: resetItems,
+  dispose: disposeItems,
+} = usePagination<CompetitionItem>(async ({ page: target, size: pageSize, signal }) => {
+  const params = new URLSearchParams({ page: String(target), size: String(pageSize) })
+  if (selectedYear.value !== null) params.set('year', String(selectedYear.value))
+  if (selectedType.value) params.set('type', selectedType.value)
+  const response = await fetch(
+    '/api/v1/competitions/' + encodeURIComponent(String(route.params.slug)) + '/items?' + params,
+    { credentials: 'include', signal },
+  )
+  if (response.status === 404) throw new Error('赛事不存在或已下线。')
+  if (!response.ok) throw new Error('赛题与论文条目加载失败。')
+  return await response.json() as PageEnvelope<CompetitionItem>
+}, { size: 10 })
 
 function typeLabel(value: string) {
   return typeLabels[value] ?? value
@@ -60,7 +80,8 @@ async function load() {
   error.value = ''
   missing.value = false
   competition.value = null
-  items.value = []
+  allItems.value = []
+  resetItems()
   selectedYear.value = null
   selectedType.value = ''
   try {
@@ -72,7 +93,7 @@ async function load() {
     }
     if (!response.ok) throw new Error('赛事信息加载失败，请稍后重试。')
     competition.value = await response.json() as Competition
-    await loadItems()
+    await Promise.all([loadAllItems(), loadItemPage(0)])
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '赛事信息加载失败。'
   } finally {
@@ -80,24 +101,24 @@ async function load() {
   }
 }
 
-async function loadItems() {
-  itemsLoading.value = true
-  itemsError.value = ''
+async function loadAllItems() {
   try {
-    const slug = encodeURIComponent(String(route.params.slug))
-    const response = await fetch('/api/v1/competitions/' + slug + '/items', { credentials: 'include' })
-    if (response.status === 404) {
-      items.value = []
+    const response = await fetch(
+      '/api/v1/competitions/' + encodeURIComponent(String(route.params.slug)) + '/items?' + pageQuery(0, 100),
+      { credentials: 'include' },
+    )
+    if (!response.ok) {
+      allItems.value = []
       return
     }
-    if (!response.ok) throw new Error('赛题与论文条目加载失败。')
-    items.value = await response.json() as CompetitionItem[]
-  } catch (cause) {
-    items.value = []
-    itemsError.value = cause instanceof Error ? cause.message : '赛题与论文条目加载失败。'
-  } finally {
-    itemsLoading.value = false
+    allItems.value = pageItems(await response.json() as CompetitionItem[] | { items: CompetitionItem[] })
+  } catch {
+    allItems.value = []
   }
+}
+
+function changeItemPage(target: number) {
+  void goToItemPage(target)
 }
 
 function preview(item: CompetitionItem) {
@@ -109,6 +130,12 @@ function resetFilters() {
   selectedYear.value = null
   selectedType.value = ''
 }
+
+watch([selectedYear, selectedType], () => {
+  void loadItemPage(0)
+})
+
+onBeforeUnmount(disposeItems)
 
 watch(() => route.params.slug, load, { immediate: true })
 </script>
@@ -163,10 +190,10 @@ watch(() => route.params.slug, load, { immediate: true })
               <h2 id="catalogue-title">赛题与论文</h2>
               <p class="catalogue-sub">按年份与类型筛选；带附件的条目可在平台内预览或下载。</p>
             </div>
-            <span class="catalogue-count">{{ filteredItems.length }} / {{ items.length }} 条</span>
+            <span class="catalogue-count">共 {{ total }} 条</span>
           </header>
 
-          <div v-if="items.length" class="filters">
+          <div v-if="allItems.length" class="filters">
             <div class="filter-row" role="group" aria-label="按年份筛选">
               <span class="filter-label">年份</span>
               <button type="button" class="filter-chip" :class="{ active: selectedYear === null }" @click="selectedYear = null">全部</button>
@@ -196,11 +223,17 @@ watch(() => route.params.slug, load, { immediate: true })
           <p v-if="itemsLoading" class="muted" role="status">正在加载赛题与论文条目…</p>
           <p v-else-if="itemsError" class="inline-error" role="alert">
             {{ itemsError }}
-            <button type="button" @click="loadItems">重试</button>
+            <button type="button" @click="loadItemPage(0)">重试</button>
           </p>
-          <p v-else-if="!items.length" class="empty">该赛事暂未收录赛题或论文条目。</p>
-          <ul v-else-if="filteredItems.length" class="catalogue-list">
-            <li v-for="item in filteredItems" :key="item.id" class="catalogue-item">
+          <p v-else-if="!items.length" class="empty">
+            <template v-if="allItems.length">
+              当前筛选条件下没有条目。
+              <button type="button" class="inline-reset" @click="resetFilters">清除筛选</button>
+            </template>
+            <template v-else>该赛事暂未收录赛题或论文条目。</template>
+          </p>
+          <ul v-else class="catalogue-list">
+            <li v-for="item in items" :key="item.id" class="catalogue-item">
               <span class="year-badge">{{ item.year || '—' }}</span>
               <div class="catalogue-main">
                 <strong>{{ item.title }}</strong>
@@ -222,10 +255,13 @@ watch(() => route.params.slug, load, { immediate: true })
               </div>
             </li>
           </ul>
-          <p v-else class="empty">
-            当前筛选条件下没有条目。
-            <button type="button" class="inline-reset" @click="resetFilters">清除筛选</button>
-          </p>
+          <PaginationBar
+            v-if="!itemsLoading && !itemsError && total > 0"
+            :total="total"
+            :page="page"
+            :size="size"
+            @change="changeItemPage"
+          />
         </section>
 
         <section class="panel official">

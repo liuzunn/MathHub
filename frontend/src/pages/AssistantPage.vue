@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import { pageItems, pageQuery } from '../api/pagination'
 import { renderAnswer } from '../utils/answerRenderer'
 
 type Session = { id: number; title: string; createdAt: string }
@@ -57,12 +58,12 @@ async function scrollToBottom() {
 }
 
 async function loadSessions() {
-  const response = await api('/api/v1/chat/sessions')
+  const response = await api('/api/v1/chat/sessions?' + pageQuery(0, 100))
   if (!response.ok) {
     notify('会话列表加载失败，请刷新页面重试。', 'error')
     return
   }
-  sessions.value = await response.json() as Session[]
+  sessions.value = pageItems(await response.json() as Session[] | { items: Session[] })
   if (!current.value && sessions.value.length) await selectSession(sessions.value[0])
 }
 

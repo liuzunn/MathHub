@@ -2,11 +2,17 @@ package org.mathhub.admin;
 
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.UserResponse;
@@ -67,20 +73,61 @@ public class AdminUserService {
         return UserResponse.from((MathHubUserPrincipal) user);
     }
 
-    public List<AdminUserView> list() {
-        java.util.Map<Long, List<String>> rolesByUser = new java.util.HashMap<>();
+    public PageResponse<AdminUserView> list(PageQuery query) {
+        if (!query.paged()) {
+            return PageResponse.legacy(loadUsers(null, allRoles()));
+        }
+        Long total = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users", Long.class);
+        List<Long> ids = jdbcTemplate.queryForList(
+                "SELECT id FROM users ORDER BY id ASC LIMIT ? OFFSET ?", Long.class,
+                query.size(), query.offset());
+        return PageResponse.of(loadUsers(ids, rolesFor(ids)), total == null ? 0 : total, query);
+    }
+
+    private List<AdminUserView> loadUsers(List<Long> ids, Map<Long, List<String>> rolesByUser) {
+        if (ids != null && ids.isEmpty()) return List.of();
+        String sql = """
+                SELECT id, username, email, display_name, status, created_at
+                FROM users
+                """;
+        Object[] arguments;
+        if (ids == null) {
+            sql += " ORDER BY id ASC";
+            arguments = new Object[0];
+        } else {
+            sql += " WHERE id IN (" + String.join(",", Collections.nCopies(ids.size(), "?")) + ") ORDER BY id ASC";
+            arguments = ids.toArray();
+        }
+        return jdbcTemplate.query(sql, (result, row) -> new AdminUserView(
+                result.getLong("id"), result.getString("username"), result.getString("email"),
+                result.getString("display_name"), result.getString("status"),
+                List.copyOf(rolesByUser.getOrDefault(result.getLong("id"), List.of())),
+                result.getTimestamp("created_at").toInstant().toString()), arguments);
+    }
+
+    private Map<Long, List<String>> allRoles() {
+        Map<Long, List<String>> rolesByUser = new HashMap<>();
         jdbcTemplate.query("SELECT ur.user_id, r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id",
                 result -> {
-                    rolesByUser.computeIfAbsent(result.getLong("user_id"), key -> new java.util.ArrayList<>())
+                    rolesByUser.computeIfAbsent(result.getLong("user_id"), key -> new ArrayList<>())
                             .add(result.getString("code"));
                 });
-        return jdbcTemplate.query("""
-                SELECT id, username, email, display_name, status, created_at
-                FROM users ORDER BY id
-                """, (result, row) -> new AdminUserView(result.getLong("id"), result.getString("username"),
-                result.getString("email"), result.getString("display_name"), result.getString("status"),
-                List.copyOf(rolesByUser.getOrDefault(result.getLong("id"), List.of())),
-                result.getTimestamp("created_at").toInstant().toString()));
+        return rolesByUser;
+    }
+
+    private Map<Long, List<String>> rolesFor(List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
+        Map<Long, List<String>> rolesByUser = new HashMap<>();
+        jdbcTemplate.query(
+                "SELECT ur.user_id, r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id "
+                        + "WHERE ur.user_id IN (" + placeholders + ") ORDER BY r.code",
+                result -> {
+                    rolesByUser.computeIfAbsent(result.getLong("user_id"), key -> new ArrayList<>())
+                            .add(result.getString("code"));
+                },
+                ids.toArray());
+        return rolesByUser;
     }
 
     @Transactional

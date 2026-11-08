@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
+import org.mathhub.api.PaginationMetrics;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.UserResponse;
 import org.springframework.http.HttpStatus;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,15 +30,24 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/users")
 public class AdminUserController {
     private final AdminUserService adminUserService;
+    private final PaginationMetrics paginationMetrics;
 
-    public AdminUserController(AdminUserService adminUserService) {
+    public AdminUserController(AdminUserService adminUserService, PaginationMetrics paginationMetrics) {
         this.adminUserService = adminUserService;
+        this.paginationMetrics = paginationMetrics;
     }
 
     @GetMapping
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public List<AdminUserService.AdminUserView> list() {
-        return adminUserService.list();
+    public Object list(
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        PageQuery query = PageQuery.parse(page, size);
+        if (!query.paged()) {
+            paginationMetrics.recordLegacy("GET /api/v1/admin/users");
+        }
+        PageResponse<AdminUserService.AdminUserView> response = adminUserService.list(query);
+        return response.unwrap(query);
     }
 
     @PostMapping

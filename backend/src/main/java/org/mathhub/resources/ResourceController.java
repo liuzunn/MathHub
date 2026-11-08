@@ -6,6 +6,7 @@ import java.util.Set;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.api.PageQuery;
 import org.mathhub.api.PageResponse;
+import org.mathhub.api.PaginationMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
@@ -29,7 +30,11 @@ public class ResourceController {
             Set.of(MediaType.APPLICATION_PDF_VALUE, MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE, "image/webp");
 
     private final ResourceService service;
-    public ResourceController(ResourceService service){this.service=service;}
+    private final PaginationMetrics paginationMetrics;
+    public ResourceController(ResourceService service, PaginationMetrics paginationMetrics){
+        this.service=service;
+        this.paginationMetrics=paginationMetrics;
+    }
     @PostMapping(value="/courses/{courseId}/resources",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@courseAuthorization.canManageCourse(authentication,#p0)")
     public ResourceService.ResourceView upload(@PathVariable long courseId,@RequestParam String title,@RequestParam(defaultValue="course") String visibility,@RequestPart("file") MultipartFile file,Authentication auth){
@@ -42,7 +47,10 @@ public class ResourceController {
                        @RequestParam(required=false) String size,
                        Authentication auth){
         PageQuery query = PageQuery.parse(page, size);
-        if (!query.paged()) LOG.debug("legacy pagination call endpoint=GET /api/v1/courses/{}/resources", courseId);
+        if (!query.paged()) {
+            paginationMetrics.recordLegacy("GET /api/v1/courses/{courseId}/resources");
+            LOG.debug("legacy pagination call endpoint=GET /api/v1/courses/{}/resources", courseId);
+        }
         PageResponse<ResourceService.ResourceView> response = service.listForCourse(
                 courseId, (MathHubUserPrincipal) auth.getPrincipal(), query);
         return response.unwrap(query);

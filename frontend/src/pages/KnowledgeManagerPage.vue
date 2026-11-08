@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Course, GraphData, GraphNode, ResourceItem } from '../components/knowledge/graph'
+import { pageItems, pageQuery } from '../api/pagination'
 import {
   fetchJson,
   mutate,
@@ -50,7 +51,7 @@ async function bootstrap() {
   loading.value = true
   error.value = ''
   try {
-    courses.value = await fetchJson<Course[]>('/courses')
+    courses.value = pageItems(await fetchJson<Course[] | { items: Course[] }>('/courses?' + pageQuery(0, 100)))
     if (courses.value.length) courseId.value = String(courses.value[0].id)
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '课程列表加载失败。'
@@ -84,7 +85,7 @@ async function loadResources() {
     return
   }
   try {
-    resources.value = await fetchJson<ResourceItem[]>('/courses/' + encodeURIComponent(courseId.value) + '/resources')
+    resources.value = pageItems(await fetchJson<ResourceItem[] | { items: ResourceItem[] }>('/courses/' + encodeURIComponent(courseId.value) + '/resources?' + pageQuery(0, 100)))
     syncSelections()
   } catch {
     resources.value = []

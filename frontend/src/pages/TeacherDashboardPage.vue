@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import { pageItems, pageQuery } from '../api/pagination'
 
 type Me = { displayName: string; roles: string[] }
 type Course = { id: number; code: string; title: string; description: string | null; ownerId: number; status: string }
@@ -63,18 +64,20 @@ async function load() {
   try {
     const [meResponse, coursesResponse] = await Promise.all([
       fetch('/api/v1/me', { credentials: 'include' }),
-      fetch('/api/v1/courses', { credentials: 'include' }),
+      fetch('/api/v1/courses?' + pageQuery(0, 100), { credentials: 'include' }),
     ])
     if (meResponse.ok) me.value = await meResponse.json() as Me
     if (!coursesResponse.ok) throw new Error('课程加载失败，请稍后重试。')
-    courses.value = await coursesResponse.json() as Course[]
+    courses.value = pageItems(await coursesResponse.json() as Course[] | { items: Course[] })
 
     const collected: Array<Resource & { courseTitle: string }> = []
     const nextStats: Record<number, CourseStats> = {}
     await Promise.all(courses.value.map(async (course) => {
       try {
-        const response = await fetch('/api/v1/courses/' + course.id + '/resources', { credentials: 'include' })
-        const resources = response.ok ? await response.json() as Resource[] : []
+        const response = await fetch('/api/v1/courses/' + course.id + '/resources?' + pageQuery(0, 100), { credentials: 'include' })
+        const resources = response.ok
+          ? pageItems(await response.json() as Resource[] | { items: Resource[] })
+          : []
         for (const item of resources) collected.push({ ...item, courseTitle: course.title })
         nextStats[course.id] = {
           total: resources.length,

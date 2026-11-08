@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import org.mathhub.api.PageQuery;
 import org.mathhub.api.PageResponse;
+import org.mathhub.api.PaginationMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,10 +27,13 @@ public class CourseController {
     private static final Logger LOG = LoggerFactory.getLogger(CourseController.class);
     private final CourseService courseService;
     private final CourseMemberService courseMemberService;
+    private final PaginationMetrics paginationMetrics;
 
-    public CourseController(CourseService courseService, CourseMemberService courseMemberService) {
+    public CourseController(CourseService courseService, CourseMemberService courseMemberService,
+                            PaginationMetrics paginationMetrics) {
         this.courseService = courseService;
         this.courseMemberService = courseMemberService;
+        this.paginationMetrics = paginationMetrics;
     }
 
     @GetMapping
@@ -39,6 +43,7 @@ public class CourseController {
             Authentication authentication) {
         PageQuery query = PageQuery.parse(page, size);
         if (!query.paged()) {
+            paginationMetrics.recordLegacy("GET /api/v1/courses");
             LOG.debug("legacy pagination call endpoint=GET /api/v1/courses");
         }
         PageResponse<CourseService.CourseView> response = courseService.listCourses(

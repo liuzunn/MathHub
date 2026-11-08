@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.mathhub.ai.AiInternalClient;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,7 +27,20 @@ public class ChatService {
         long id=jdbc.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
         return session(id,user.getId());
     }
-    public List<SessionView> list(MathHubUserPrincipal user){return jdbc.query("SELECT id,user_id,title,created_at FROM chat_sessions WHERE user_id=? ORDER BY created_at DESC",(r,n)->new SessionView(r.getLong("id"),r.getString("title"),r.getTimestamp("created_at").toInstant().toString()),user.getId());}
+    public PageResponse<SessionView> list(MathHubUserPrincipal user, PageQuery query) {
+        if (!query.paged()) {
+            return PageResponse.legacy(jdbc.query(
+                    "SELECT id,user_id,title,created_at FROM chat_sessions WHERE user_id=? ORDER BY created_at DESC, id DESC",
+                    (r,n)->new SessionView(r.getLong("id"),r.getString("title"),r.getTimestamp("created_at").toInstant().toString()),
+                    user.getId()));
+        }
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM chat_sessions WHERE user_id=?", Long.class, user.getId());
+        List<SessionView> items = jdbc.query(
+                "SELECT id,user_id,title,created_at FROM chat_sessions WHERE user_id=? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                (r,n)->new SessionView(r.getLong("id"),r.getString("title"),r.getTimestamp("created_at").toInstant().toString()),
+                user.getId(), query.size(), query.offset());
+        return PageResponse.of(items, total == null ? 0 : total, query);
+    }
     public ConversationView get(long id,MathHubUserPrincipal user){
         SessionView session=session(id,user.getId());
         List<MessageView> messages=jdbc.query("SELECT id,role,content,created_at FROM chat_messages WHERE session_id=? ORDER BY created_at,id",(r,n)->message(r.getLong("id"),r.getString("role"),r.getString("content"),r.getTimestamp("created_at").toInstant().toString()),id);

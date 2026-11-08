@@ -15,7 +15,11 @@ import org.springframework.http.HttpStatus;
 @RequestMapping("/api/v1")
 public class CatalogController {
     private final JdbcTemplate jdbc;
-    public CatalogController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final PaginationMetrics paginationMetrics;
+    public CatalogController(JdbcTemplate jdbc, PaginationMetrics paginationMetrics) {
+        this.jdbc = jdbc;
+        this.paginationMetrics = paginationMetrics;
+    }
 
     @GetMapping("/competitions")
     public List<Competition> competitions() {
@@ -29,34 +33,56 @@ public class CatalogController {
         catch (org.springframework.dao.EmptyResultDataAccessException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
     }
     @GetMapping("/competitions/{slug}/items")
-    public List<CompetitionItem> competitionItems(
+    public Object competitionItems(
             @PathVariable String slug,
             @RequestParam(required = false) Integer year,
-            @RequestParam(required = false) String type) {
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size) {
+        PageQuery query = PageQuery.parse(page, size);
+        if (!query.paged()) {
+            paginationMetrics.recordLegacy("GET /api/v1/competitions/{slug}/items");
+        }
         competition(slug);
-        StringBuilder sql = new StringBuilder("""
-                SELECT ci.id, ci.item_type, ci.title, ci.year, ci.resource_id, r.title AS resource_title, r.mime_type
+        StringBuilder from = new StringBuilder("""
                 FROM competition_items ci
                 JOIN competitions c ON c.id = ci.competition_id
                 LEFT JOIN resources r ON r.id = ci.resource_id
                 WHERE c.slug = ? AND c.status = 'published' AND ci.visibility = 'public'
                   AND (ci.resource_id IS NULL OR r.status = 'published')
                 """);
-        List<Object> arguments = new ArrayList<>();
-        arguments.add(slug);
+        List<Object> filters = new ArrayList<>();
+        filters.add(slug);
         if (year != null) {
-            sql.append(" AND ci.year = ?");
-            arguments.add(year);
+            from.append(" AND ci.year = ?");
+            filters.add(year);
         }
         if (type != null && !type.isBlank()) {
-            sql.append(" AND ci.item_type = ?");
-            arguments.add(type);
+            from.append(" AND ci.item_type = ?");
+            filters.add(type.strip());
         }
-        sql.append(" ORDER BY ci.year DESC, ci.item_type, ci.id");
-        return jdbc.query(sql.toString(), (r, n) -> new CompetitionItem(
-                r.getLong("id"), r.getString("item_type"), r.getString("title"),
-                r.getObject("year", Integer.class), r.getObject("resource_id", Long.class),
-                r.getString("resource_title"), r.getString("mime_type")), arguments.toArray());
+        String select = """
+                SELECT ci.id, ci.item_type, ci.title, ci.year, ci.resource_id, r.title AS resource_title, r.mime_type
+                """;
+        String order = " ORDER BY ci.year DESC, ci.item_type ASC, ci.id ASC";
+        if (!query.paged()) {
+            List<CompetitionItem> items = jdbc.query(select + from + order,
+                    (r, n) -> mapCompetitionItem(r), filters.toArray());
+            return PageResponse.legacy(items).unwrap(query);
+        }
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + from, Long.class, filters.toArray());
+        List<Object> pageArguments = new ArrayList<>(filters);
+        pageArguments.add(query.size());
+        pageArguments.add(query.offset());
+        List<CompetitionItem> items = jdbc.query(select + from + order + " LIMIT ? OFFSET ?",
+                (r, n) -> mapCompetitionItem(r), pageArguments.toArray());
+        return PageResponse.of(items, total == null ? 0 : total, query).unwrap(query);
+    }
+
+    private CompetitionItem mapCompetitionItem(java.sql.ResultSet result) throws java.sql.SQLException {
+        return new CompetitionItem(result.getLong("id"), result.getString("item_type"), result.getString("title"),
+                result.getObject("year", Integer.class), result.getObject("resource_id", Long.class),
+                result.getString("resource_title"), result.getString("mime_type"));
     }
 
     @GetMapping("/tools")

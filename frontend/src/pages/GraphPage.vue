@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import cytoscape from 'cytoscape'
 import type { Core, StylesheetJson } from 'cytoscape'
 import type { Course, GraphData } from '../components/knowledge/graph'
+import { pageItems, pageQuery } from '../api/pagination'
 import {
   fetchJson,
   NODE_TYPE_COLORS,
@@ -220,7 +221,7 @@ async function bootstrap() {
   error.value = ''
   try {
     const [list, me] = await Promise.all([
-      fetchJson<Course[]>('/courses'),
+      fetchJson<Course[] | { items: Course[] }>('/courses?' + pageQuery(0, 100)).then(pageItems),
       fetchJson<{ roles?: string[] }>('/me').catch(() => ({ roles: [] as string[] })),
     ])
     courses.value = list

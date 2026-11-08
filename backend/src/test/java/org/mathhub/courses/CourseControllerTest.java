@@ -16,6 +16,7 @@ import java.util.List;
 import org.mathhub.api.ApiExceptionHandler;
 import org.mathhub.api.PageQuery;
 import org.mathhub.api.PageResponse;
+import org.mathhub.api.PaginationMetrics;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.SecurityConfig;
@@ -47,6 +48,9 @@ class CourseControllerTest {
 
     @MockitoBean
     private JdbcUserDetailsService jdbcUserDetailsService;
+
+    @MockitoBean
+    private PaginationMetrics paginationMetrics;
 
     @BeforeEach
     void makeSessionRefreshTransparent() {

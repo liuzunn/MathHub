@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import { pageItems, pageQuery } from '../api/pagination'
 
 type Me = { displayName: string; roles: string[] }
 type Course = { id: number; code: string; title: string; description: string | null; ownerId: number; status: string }
@@ -11,6 +12,7 @@ type Session = { id: number; title: string; createdAt: string }
 const me = ref<Me | null>(null)
 const courses = ref<Course[]>([])
 const sessions = ref<Session[]>([])
+const sessionTotal = ref(0)
 const publishedByCourse = ref<Record<number, number>>({})
 const loading = ref(true)
 const error = ref('')
@@ -25,19 +27,23 @@ async function load() {
   try {
     const [meResponse, coursesResponse, sessionsResponse] = await Promise.all([
       fetch('/api/v1/me', { credentials: 'include' }),
-      fetch('/api/v1/courses', { credentials: 'include' }),
-      fetch('/api/v1/chat/sessions', { credentials: 'include' }),
+      fetch('/api/v1/courses?' + pageQuery(0, 100), { credentials: 'include' }),
+      fetch('/api/v1/chat/sessions?' + pageQuery(0, 5), { credentials: 'include' }),
     ])
     if (meResponse.ok) me.value = await meResponse.json() as Me
     if (!coursesResponse.ok) throw new Error('课程加载失败，请稍后重试。')
-    courses.value = await coursesResponse.json() as Course[]
-    if (sessionsResponse.ok) sessions.value = await sessionsResponse.json() as Session[]
+    courses.value = pageItems(await coursesResponse.json() as Course[] | { items: Course[] })
+    if (sessionsResponse.ok) {
+      const payload = await sessionsResponse.json() as Session[] | { items: Session[]; total: number }
+      sessions.value = pageItems(payload)
+      sessionTotal.value = Array.isArray(payload) ? payload.length : payload.total
+    }
     const counts: Record<number, number> = {}
     await Promise.all(courses.value.map(async (course) => {
       try {
-        const response = await fetch('/api/v1/courses/' + course.id + '/resources', { credentials: 'include' })
+        const response = await fetch('/api/v1/courses/' + course.id + '/resources?' + pageQuery(0, 100), { credentials: 'include' })
         if (!response.ok) { counts[course.id] = 0; return }
-        const resources = await response.json() as Resource[]
+        const resources = pageItems(await response.json() as Resource[] | { items: Resource[] })
         counts[course.id] = resources.filter((item) => item.status === 'published').length
       } catch {
         counts[course.id] = 0
@@ -82,7 +88,7 @@ function formatDate(value: string) {
         <section class="dash-kpis" aria-label="学习概览">
           <article><strong>{{ courses.length }}</strong><span>我的课程</span></article>
           <article><strong>{{ totalResources }}</strong><span>可读资料</span></article>
-          <article><strong>{{ sessions.length }}</strong><span>AI 会话</span></article>
+          <article><strong>{{ sessionTotal }}</strong><span>AI 会话</span></article>
         </section>
 
         <section class="dash-block">

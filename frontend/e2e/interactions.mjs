@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { baseUrl, courseId, hasAccount, launchBrowser, login } from './lib.mjs'
+import { apiBaseUrl, baseUrl, courseId, hasAccount, launchBrowser, login } from './lib.mjs'
 
 const browser = await launchBrowser()
 const results = []
@@ -243,6 +243,57 @@ await run('pagination-ui-total', 'student', async (page) => {
   if (!/共 \d+ 条/.test(text)) throw new Error(`未显示总数：${text}`)
   if (!/第 1 \/ \d+ 页/.test(text)) throw new Error(`未显示页码：${text}`)
   return text.replace(/\n/g, ' | ')
+})
+
+await run('pagination-session-list', 'student', async (page) => {
+  await page.goto(baseUrl + '/student/assistant', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(700)
+  const data = await page.evaluate(async () => {
+    const legacy = await fetch('/api/v1/chat/sessions', { credentials: 'include' })
+    const legacyBody = await legacy.json()
+    const paged = await fetch('/api/v1/chat/sessions?page=0&size=1', { credentials: 'include' })
+    const pagedBody = await paged.json()
+    return { legacyIsArray: Array.isArray(legacyBody), paged: pagedBody, total: pagedBody.total, size: pagedBody.size }
+  })
+  if (!data.legacyIsArray) throw new Error('会话旧调用未返回数组')
+  if (!Array.isArray(data.paged.items)) throw new Error('会话分页未返回 envelope')
+  if (data.size !== 1) throw new Error(`size 回显异常：${data.size}`)
+  return `legacy array；paged total=${data.total}`
+})
+
+await run('pagination-admin-users', 'admin', async (page) => {
+  const data = await page.evaluate(async () => {
+    const legacy = await fetch('/api/v1/admin/users', { credentials: 'include' })
+    const legacyBody = await legacy.json()
+    const paged = await fetch('/api/v1/admin/users?page=0&size=3', { credentials: 'include' })
+    const pagedBody = await paged.json()
+    return { legacyIsArray: Array.isArray(legacyBody), paged: pagedBody, size: pagedBody.size }
+  })
+  if (!data.legacyIsArray) throw new Error('用户旧调用未返回数组')
+  if (!Array.isArray(data.paged.items) || data.paged.items.length > 3) throw new Error('用户分页 items 异常')
+  if (data.size !== 3) throw new Error(`size 回显异常：${data.size}`)
+  return `total=${data.paged.total}，本页 ${data.paged.items.length} 人`
+})
+
+await run('pagination-competition-filter-total', null, async (page) => {
+  const response = await page.request.get(baseUrl + '/api/v1/competitions/cmcm/items?year=2024&type=paper&page=0&size=1')
+  if (!response.ok()) throw new Error(`HTTP ${response.status()}`)
+  const body = await response.json()
+  if (!Array.isArray(body.items) || body.total < 1) throw new Error('筛选后的分页 envelope 异常')
+  if (body.items.some((item) => item.year !== 2024 || item.itemType !== 'paper')) {
+    throw new Error('筛选条件未生效')
+  }
+  return `total=${body.total}，items=${body.items.length}`
+})
+
+await run('legacy-pagination-metric', 'admin', async (page) => {
+  await page.request.get(baseUrl + '/api/v1/courses')
+  const response = await page.request.get(apiBaseUrl + '/actuator/metrics/mathhub.pagination.legacy')
+  if (!response.ok()) throw new Error(`指标端点 HTTP ${response.status()}`)
+  const body = await response.json()
+  const endpoints = body.availableTags?.find((tag) => tag.tag === 'endpoint')?.values ?? []
+  if (!endpoints.includes('GET /api/v1/courses')) throw new Error('指标未记录课程 legacy 调用')
+  return `${body.measurements?.[0]?.value ?? 0} 次 legacy 调用`
 })
 
 await run('login-throttle', null, async (page) => {

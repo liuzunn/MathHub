@@ -2,6 +2,7 @@ package org.mathhub.admin;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.mathhub.api.PageQuery;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -13,9 +14,9 @@ public class AuditLogService {
         this.jdbc = jdbc;
     }
 
-    public AuditPage list(int page, int size, String action, String targetType, Long actorId) {
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.min(Math.max(size, 1), 100);
+    public AuditPage list(PageQuery query, String action, String targetType, Long actorId) {
+        int safePage = query.page();
+        int safeSize = query.size();
         StringBuilder where = new StringBuilder(" WHERE 1 = 1");
         List<Object> arguments = new ArrayList<>();
         if (action != null && !action.isBlank()) {

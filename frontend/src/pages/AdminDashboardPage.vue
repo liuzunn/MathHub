@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import { pageItems, pageQuery } from '../api/pagination'
 
 type UserRow = { id: number; username: string; email: string | null; displayName: string; status: string; roles: string[]; createdAt: string }
 type RoleOption = 'student' | 'teacher' | 'admin'
@@ -99,11 +100,11 @@ async function load() {
   try {
     const [meResponse, usersResponse] = await Promise.all([
       request('/api/v1/me'),
-      request('/api/v1/admin/users'),
+      request('/api/v1/admin/users?' + pageQuery(0, 100)),
     ])
     if (meResponse.ok) me.value = await meResponse.json() as { id: number; displayName: string }
     if (!usersResponse.ok) throw new Error('用户列表加载失败，请确认当前账号具备管理员权限。')
-    users.value = await usersResponse.json() as UserRow[]
+    users.value = pageItems(await usersResponse.json() as UserRow[] | { items: UserRow[] })
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '页面加载失败。'
   } finally {

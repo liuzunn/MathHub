@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import { pageItems, pageQuery } from '../api/pagination'
 import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
 import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
 
@@ -145,9 +146,9 @@ function notify(text: string, tone: 'ok' | 'error') {
 async function loadCourses() {
   coursesError.value = ''
   try {
-    const response = await request('/api/v1/courses')
+    const response = await request('/api/v1/courses?' + pageQuery(0, 100))
     if (!response.ok) throw new Error('课程列表加载失败，请稍后重试。')
-    courses.value = await response.json() as Course[]
+    courses.value = pageItems(await response.json() as Course[] | { items: Course[] })
     if (!courseId.value && courses.value.length) courseId.value = String(courses.value[0].id)
   } catch (cause) {
     coursesError.value = cause instanceof Error ? cause.message : '课程列表加载失败。'
@@ -165,9 +166,9 @@ async function loadResources() {
   }
   resourcesLoading.value = true
   try {
-    const response = await request('/api/v1/courses/' + courseId.value + '/resources')
+    const response = await request('/api/v1/courses/' + courseId.value + '/resources?' + pageQuery(0, 100))
     if (!response.ok) throw new Error('资源列表加载失败，请稍后重试。')
-    resources.value = await response.json() as Resource[]
+    resources.value = pageItems(await response.json() as Resource[] | { items: Resource[] })
   } catch (cause) {
     resources.value = []
     resourcesError.value = cause instanceof Error ? cause.message : '资源列表加载失败。'
