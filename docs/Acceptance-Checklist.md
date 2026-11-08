@@ -68,8 +68,8 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **107 例通过**（B2 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、多参数错误结构与错误映射） |
-| 前端单测 | `cd frontend; npm run test:unit` | **26 例通过**（渲染、路由守卫、助手会话、分页组合函数、分页条与分页 helper） |
+| 后端单测 | `cd backend; mvn test` | **116 例通过**（B3 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验、搜索与错误映射） |
+| 前端单测 | `cd frontend; npm run test:unit` | **31 例通过**（渲染、路由守卫、助手会话、分页、搜索页与分页 helper） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过 |
 | 生产镜像 | `docker compose -f docker-compose.prod.yml build` | backend / web / ai-service 全部构建成功 |
@@ -382,6 +382,60 @@
 ### 11.6 提交
 
 - `a165bf0 feat: paginate remaining lists and expose legacy metrics`（后端、前端、E2E、Nginx）。
+- 本验收记录与截图单独提交。
+
+## 12. Phase 11 B3 搜索与内容发现（2026-11-08）
+
+### 12.1 交付范围
+
+| 能力 | 实现 |
+|---|---|
+| 全局搜索 | `GET /api/v1/search?q=&type=&limit=`；分组返回 `courses/resources/competitions/tools/nodes`；需登录；`limit` 1–20，默认 5；`type` 支持 `course/resource/competition/tool/node`；空白 q 返回空分组 |
+| 搜索权限 | 课程按 owner/成员/admin；资源仅 `published` 且课程可读；竞赛/工具仅公开；知识节点仅 `published` 且公开或课程可读 |
+| 首页最新资料 | `GET /api/v1/resources/latest?limit=5`；仅当前账号可读课程的已发布资料；首页展示卡片并链接课程 |
+| 目录筛选 | 课程支持 `q/status` 服务端过滤；工具按分类、竞赛按关键词客户端过滤；课程目录显示过滤后总数 |
+| 资源管理 | 改为 `usePagination`（每页 10）+ 服务端 `q/status` 过滤，分页条显示总数；移除 100 条 bound |
+| 知识管理 | `fetchAllPages` 逐页读取课程与资源，不再截断到 100 条 |
+| 搜索页面 | 新增 `/search`：搜索框、类型 tab、分组结果、空态/错误态；首页搜索框提交跳转 `/search?q=` |
+| 不变 | DTO、数据库、鉴权边界未改；无迁移 |
+
+### 12.2 契约实测
+
+| 请求 | 结果 |
+|---|---|
+| `GET /search?q=双端` | 200，`courses=1`、`resources=4`，共 5 条 |
+| `GET /search?q=线性` | 200，资源 1 条 |
+| `GET /search?q=Python&type=tool` | 200，仅 `tools=1`，其它分组为空 |
+| `GET /search` 匿名 | 401 `AUTHENTICATION_REQUIRED` |
+| `GET /search?limit=21` | 400（`limit` 1–20） |
+| `GET /resources/latest?limit=5` | 200，4 条，字段含 `courseId/courseTitle` |
+| `GET /courses?q=双端&page=0&size=10` | `total=1`；改为不存在关键词后 `total=0` |
+| `GET /courses/4/resources?q=讲义&status=published` | `total=2` |
+| `/search?q=双端` 390/1440 | 2 个分组，无横向溢出；截图 `search-1440.png` / `search-390.png` |
+| 首页最新资料 | 4 张卡片与 API 一致；截图 `home-latest-1440.png` |
+
+### 12.3 测试与构建
+
+| 层 | 命令 | 结果 |
+|---|---|---|
+| 后端 | `cd backend; mvn test` | **116 例通过 / 0 失败**（B3 新增 9：Search 7、Course filter 1、Resource filter 1） |
+| 前端单测 | `cd frontend; npm run test:unit` | **31 例通过**（新增 5：fetchAllPages 1、SearchPage 4） |
+| 前端构建 | `cd frontend; npm run build` | `vue-tsc` + Vite 通过；入口 199.60 KB，SearchPage 独立 chunk |
+| E2E | `npm run test:e2e` | **22 passed / 0 failed / 0 skipped**（新增搜索分组、最新资料、目录筛选、资源分页 4 条） |
+| UI | 搜索/首页/资源管理 1440 与 390 | 无横向溢出；搜索分组、最新卡片、资源分页条正常 |
+
+### 12.4 兼容与边界
+
+- 搜索为 `LIKE` 匹配，按标题/名称排序，不含相关度评分、全文索引或分页；每分组最多 `limit` 条（≤20）。
+- 目录筛选：课程/资源服务端，工具/竞赛客户端；竞赛详情的 year/type 过滤保持原实现。
+- 首页/学生/教师/管理员/助手仍有 `size=100` 的结算型请求；B3 只修复资源管理与知识管理的 100 条 bound。
+- `/api/v1/users?role=` 成员候选目录不在契约范围，保持数组。
+- 搜索 SQL 的可见性由当前登录人的课程成员关系决定；未新增跨课程越权测试数据，当前演示库单课程验证。
+- 生产栈未重建，B3 仅 dev/WIP；CI 需推送后运行。
+
+### 12.5 提交
+
+- `f4d3bd5 feat: add global search latest resources and directory filters`（后端搜索/过滤、前端搜索页/首页/目录/分页、测试与 E2E）。
 - 本验收记录与截图单独提交。
 
 ## 附录 A：复现命令

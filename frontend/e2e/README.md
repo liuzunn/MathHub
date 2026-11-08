@@ -1,6 +1,6 @@
 # E2E 交互回归
 
-零框架依赖的 Playwright 脚本，覆盖 Phase 10/11 的 18 条关键交互。默认访问开发环境 `http://localhost:5173`，也可指向生产栈 `http://localhost:8081`。
+零框架依赖的 Playwright 脚本，覆盖 Phase 10/11 的 22 条关键交互。默认访问开发环境 `http://localhost:5173`，也可指向生产栈 `http://localhost:8081`。
 
 ## 前置条件
 
@@ -29,7 +29,7 @@ npm run test:e2e
 
 ## CI
 
-仓库根目录的 `.github/workflows/ci.yml` 在推送/PR 时运行后端测试与前端构建。E2E 任务仅在仓库变量 `MATHHUB_E2E_URL` 指向一个可访问环境时运行，账号通过 `MATHHUB_*_USER` / `MATHHUB_*_PASSWORD` Secrets 注入；缺少账号时用例标记 SKIP。本地仍按上面的命令运行完整 18 条。
+仓库根目录的 `.github/workflows/ci.yml` 在推送/PR 时运行后端测试与前端构建。E2E 任务仅在仓库变量 `MATHHUB_E2E_URL` 指向一个可访问环境时运行，账号通过 `MATHHUB_*_USER` / `MATHHUB_*_PASSWORD` Secrets 注入；缺少账号时用例标记 SKIP。本地仍按上面的命令运行完整 22 条。
 
 ## 覆盖清单
 
@@ -52,6 +52,10 @@ npm run test:e2e
 | pagination-admin-users | admin | 管理员用户 legacy 数组 + 分页 envelope |
 | pagination-competition-filter-total | 公开 | 竞赛 year/type 过滤与分页 total 同时生效 |
 | legacy-pagination-metric | admin | `/actuator/metrics/mathhub.pagination.legacy` 记录端点标签 |
+| search-grouped-results | student | 关键词分组搜索 + type 过滤不泄漏其它分组 |
+| latest-resources | student | 最新资料 API 与首页卡片一致（≤5） |
+| directory-course-filter | student | 课程目录关键词筛选与无结果空态 |
+| resource-manager-pagination | teacher | 资源管理分页条与关键词筛选 |
 | login-throttle | 公开 | 第 6 次错误登录返回限速提示 |
 
 > 脚本只读业务数据；仅「新建/清空会话」与「登录限速」会产生可回收的临时数据。

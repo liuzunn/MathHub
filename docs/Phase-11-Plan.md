@@ -90,6 +90,8 @@
 > B1 实施完成（2026-11-08）：契约 v0.2 已评审；后端 `PageQuery/PageResponse`、两个端点、97 例测试，前端 `usePagination/PaginationBar` 与两个页面，E2E 14 例均通过。详见 `docs/Acceptance-Checklist.md` 第 10 节，提交 `2852eca`。
 >
 > B2 实施完成（2026-11-08）：会话/管理员用户/竞赛条目接入分页，审计非法参数改 400，全部前端调用方迁移，新增 admin-only `mathhub.pagination.legacy` 指标；后端 107 例、前端 26 例、E2E 18 例通过。legacy 分支因 D5 闸门未满足而保留。详见 Acceptance-Checklist 第 11 节，提交 `a165bf0`。
+>
+> B3 实施完成（2026-11-08）：全局搜索（分组/类型/limit）、首页最新资料、目录筛选、资源管理分页、知识管理全量分页；后端 116 例、前端 31 例、E2E 22 例通过。详见 Acceptance-Checklist 第 12 节，提交 `f4d3bd5`。
 
 ## 4. B3：测试扩展与内容发现
 
@@ -126,5 +128,5 @@ SSE 流式回答、扫描版 PDF OCR、MySQL 全文检索、知识图谱自由�
 
 1. B1 已完成（2852eca）：课程/资源 envelope + legacy 兼容、稳定排序、400 校验、前端分页与 14 条 E2E；验收记录见 Acceptance-Checklist 第 10 节。
 2. B2 已完成（a165bf0）：会话/用户/竞赛条目分页、审计 400、调用方迁移、legacy 指标；107 后端 / 26 前端 / 18 E2E；验收记录见第 11 节。
-3. legacy 分支保留，待生产发布一个周期、指标归零、调用方清零后单独提交移除。
-4. 下一步 B3（测试扩展 + 搜索/内容发现）；B4/B5 需域名、证书与 Redis 决策。
+3. B3 已完成（f4d3bd5）：搜索、最新资料、目录筛选、100 条 bound 修复；后端 116 / 前端 31 / E2E 22。
+4. 下一步 B4（账号与授权体验）；B5 需域名、证书与 Redis 决策。legacy 分支仍待 D5 闸门。
