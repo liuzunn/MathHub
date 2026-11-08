@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import PaginationBar from '../components/PaginationBar.vue'
+import { usePagination, type PageEnvelope } from '../composables/usePagination'
 
 const route = useRoute()
-const items = ref<Array<Record<string, unknown>>>([])
+const legacyItems = ref<Array<Record<string, unknown>>>([])
+const loading = ref(false)
 const error = ref('')
-const busy = ref(false)
 
 const directoryTitles: Record<string, string> = {
   courses: '课程目录',
@@ -24,25 +26,64 @@ function detailLink(item: Record<string, unknown>) {
   if (directoryKey() === 'courses') return '/courses/' + String(item.id)
   return '/' + directoryKey() + '/' + String(item.slug)
 }
+
+const isCourses = computed(() => directoryKey() === 'courses')
+const {
+  items: courseItems,
+  total: courseTotal,
+  page: coursePage,
+  size: courseSize,
+  loading: courseLoading,
+  error: courseError,
+  load: loadCoursePage,
+  goTo: goToCoursePage,
+  reset: resetCourses,
+  dispose: disposeCourses,
+} = usePagination<Record<string, unknown>>(async ({ page, size, signal }) => {
+  const response = await fetch(`/api/v1/courses?page=${page}&size=${size}`, {
+    credentials: 'include',
+    signal,
+  })
+  if (response.status === 401) throw new Error('课程目录需要登录后查看。')
+  if (!response.ok) throw new Error('目录暂时无法加载，请稍后重试。')
+  return await response.json() as PageEnvelope<Record<string, unknown>>
+}, { size: 10 })
+
+const items = computed(() => isCourses.value ? courseItems.value : legacyItems.value)
+const busy = computed(() => isCourses.value ? courseLoading.value : loading.value)
+const currentError = computed(() => isCourses.value ? courseError.value : error.value)
+
 async function load() {
-  busy.value = true
+  if (isCourses.value) {
+    await loadCoursePage(0)
+    return
+  }
+  loading.value = true
   error.value = ''
-  items.value = []
-  const endpoint = directoryKey()
+  legacyItems.value = []
   try {
+    const endpoint = directoryKey()
     const response = await fetch('/api/v1/' + endpoint, { credentials: 'include' })
     if (response.status === 401) throw new Error('课程目录需要登录后查看。')
     if (!response.ok) throw new Error('目录暂时无法加载，请稍后重试。')
-    items.value = await response.json() as Array<Record<string, unknown>>
+    legacyItems.value = await response.json() as Array<Record<string, unknown>>
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : '目录加载失败。'
   } finally {
-    busy.value = false
+    loading.value = false
   }
 }
 
+function changeCoursePage(target: number) {
+  void goToCoursePage(target)
+}
+
 onMounted(load)
-watch(() => route.meta.directory, load)
+onBeforeUnmount(disposeCourses)
+watch(() => route.meta.directory, async () => {
+  resetCourses()
+  await load()
+})
 </script>
 
 <template>
@@ -55,20 +96,30 @@ watch(() => route.meta.directory, load)
       <p class="intro">目录内容来自平台 API；课程仅显示当前账号可访问的课程。点击任意卡片查看详情。</p>
 
       <p v-if="busy" class="hint" role="status">正在加载…</p>
-      <p v-else-if="error" class="error" role="status">
-        <span>{{ error }}</span>
+      <p v-else-if="currentError" class="error" role="status">
+        <span>{{ currentError }}</span>
         <button type="button" @click="load">重试</button>
         <RouterLink v-if="route.meta.directory === 'courses'" to="/login">登录</RouterLink>
       </p>
       <p v-else-if="items.length === 0" class="empty">暂无已发布内容。</p>
-      <div v-else class="grid">
-        <RouterLink v-for="item in items" :key="String(item.slug ?? item.id)" class="item" :to="detailLink(item)">
-          <span class="item-meta">{{ item.category ?? item.organizer ?? item.code ?? 'MATHHUB' }}</span>
-          <h2>{{ item.name ?? item.title }}</h2>
-          <p>{{ item.summary ?? item.description ?? '简介待补充。' }}</p>
-          <span class="item-more">查看详情 <span aria-hidden="true">→</span></span>
-        </RouterLink>
-      </div>
+      <template v-else>
+        <div class="grid">
+          <RouterLink v-for="item in items" :key="String(item.slug ?? item.id)" class="item" :to="detailLink(item)">
+            <span class="item-meta">{{ item.category ?? item.organizer ?? item.code ?? 'MATHHUB' }}</span>
+            <h2>{{ item.name ?? item.title }}</h2>
+            <p>{{ item.summary ?? item.description ?? '简介待补充。' }}</p>
+            <span class="item-more">查看详情 <span aria-hidden="true">→</span></span>
+          </RouterLink>
+        </div>
+        <PaginationBar
+          v-if="isCourses"
+          :total="courseTotal"
+          :page="coursePage"
+          :size="courseSize"
+          :disabled="busy"
+          @change="changeCoursePage"
+        />
+      </template>
     </main>
   </div>
 </template>

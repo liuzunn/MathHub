@@ -55,6 +55,16 @@ class AuditLogControllerTest {
     }
 
     @Test
+    void nonNumericActorIdReturnsValidationError() throws Exception {
+        mvc.perform(get("/api/v1/admin/audit")
+                        .param("actorId", "abc")
+                        .with(user(TestPrincipals.of(1, "admin", "admin"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.actorId").exists());
+    }
+
+    @Test
     void teacherCannotReadAuditLog() throws Exception {
         mvc.perform(get("/api/v1/admin/audit").with(user(TestPrincipals.of(2, "teacher01", "teacher"))))
                 .andExpect(status().isForbidden());

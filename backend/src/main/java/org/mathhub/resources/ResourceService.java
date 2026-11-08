@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 import org.mathhub.ai.AiInternalClient;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.EmptyResultDataAccessException;
@@ -55,14 +57,26 @@ public class ResourceService {
         catch (RuntimeException e) { storage.deleteQuietly(key); throw e; }
     }
 
-    public List<ResourceView> listForCourse(long courseId, MathHubUserPrincipal user) {
+    public PageResponse<ResourceView> listForCourse(long courseId, MathHubUserPrincipal user, PageQuery query) {
         boolean admin = user.getRoleCodes().contains("admin");
-        return jdbc.query("""
-                SELECT r.id,r.course_id,r.uploader_id,r.title,r.resource_type,r.mime_type,r.size_bytes,r.visibility,r.status,r.checksum,r.created_at
+        String visibility = """
                 FROM resources r JOIN courses c ON c.id=r.course_id
                 WHERE r.course_id=? AND (r.status='published' OR r.uploader_id=? OR c.owner_id=? OR ?=1)
-                ORDER BY r.created_at DESC""",
-                (r,n)->map(r), courseId, user.getId(), user.getId(), admin ? 1 : 0);
+                """;
+        if (!query.paged()) {
+            List<ResourceView> items = jdbc.query("""
+                    SELECT r.id,r.course_id,r.uploader_id,r.title,r.resource_type,r.mime_type,r.size_bytes,r.visibility,r.status,r.checksum,r.created_at
+                    """ + visibility + " ORDER BY r.created_at DESC, r.id DESC",
+                    (r,n)->map(r), courseId, user.getId(), user.getId(), admin ? 1 : 0);
+            return PageResponse.legacy(items);
+        }
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + visibility, Long.class,
+                courseId, user.getId(), user.getId(), admin ? 1 : 0);
+        List<ResourceView> items = jdbc.query("""
+                SELECT r.id,r.course_id,r.uploader_id,r.title,r.resource_type,r.mime_type,r.size_bytes,r.visibility,r.status,r.checksum,r.created_at
+                """ + visibility + " ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?",
+                (r,n)->map(r), courseId, user.getId(), user.getId(), admin ? 1 : 0, query.size(), query.offset());
+        return PageResponse.of(items, total == null ? 0 : total, query);
     }
     public ResourceView get(long id) {
         try { return jdbc.queryForObject("SELECT id,course_id,uploader_id,title,resource_type,mime_type,size_bytes,visibility,status,checksum,created_at FROM resources WHERE id=?", (r,n)->map(r), id); }

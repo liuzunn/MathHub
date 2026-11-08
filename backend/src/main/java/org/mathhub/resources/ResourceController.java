@@ -4,6 +4,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import org.mathhub.auth.MathHubUserPrincipal;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -19,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/v1")
 public class ResourceController {
+    private static final Logger LOG = LoggerFactory.getLogger(ResourceController.class);
     /** Formats a browser can render inline without a plugin; everything else falls back to download. */
     private static final Set<String> PREVIEWABLE_TYPES =
             Set.of(MediaType.APPLICATION_PDF_VALUE, MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE, "image/webp");
@@ -32,7 +37,16 @@ public class ResourceController {
     }
     @GetMapping("/courses/{courseId}/resources")
     @PreAuthorize("@courseAuthorization.canReadCourse(authentication,#p0)")
-    public java.util.List<ResourceService.ResourceView> list(@PathVariable long courseId,Authentication auth){return service.listForCourse(courseId,(MathHubUserPrincipal)auth.getPrincipal());}
+    public Object list(@PathVariable long courseId,
+                       @RequestParam(required=false) String page,
+                       @RequestParam(required=false) String size,
+                       Authentication auth){
+        PageQuery query = PageQuery.parse(page, size);
+        if (!query.paged()) LOG.debug("legacy pagination call endpoint=GET /api/v1/courses/{}/resources", courseId);
+        PageResponse<ResourceService.ResourceView> response = service.listForCourse(
+                courseId, (MathHubUserPrincipal) auth.getPrincipal(), query);
+        return response.unwrap(query);
+    }
     @GetMapping("/resources/{resourceId}")
     @PreAuthorize("@resourceAuthorization.canRead(authentication,#p0)")
     public ResourceService.ResourceView get(@PathVariable long resourceId){return service.get(resourceId);}

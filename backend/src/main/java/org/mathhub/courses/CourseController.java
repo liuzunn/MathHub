@@ -3,6 +3,11 @@ package org.mathhub.courses;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -18,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/courses")
 public class CourseController {
+    private static final Logger LOG = LoggerFactory.getLogger(CourseController.class);
     private final CourseService courseService;
     private final CourseMemberService courseMemberService;
 
@@ -27,8 +33,17 @@ public class CourseController {
     }
 
     @GetMapping
-    public java.util.List<CourseService.CourseView> listCourses(Authentication authentication) {
-        return courseService.listCourses((MathHubUserPrincipal) authentication.getPrincipal());
+    public Object listCourses(
+            @RequestParam(required = false) String page,
+            @RequestParam(required = false) String size,
+            Authentication authentication) {
+        PageQuery query = PageQuery.parse(page, size);
+        if (!query.paged()) {
+            LOG.debug("legacy pagination call endpoint=GET /api/v1/courses");
+        }
+        PageResponse<CourseService.CourseView> response = courseService.listCourses(
+                (MathHubUserPrincipal) authentication.getPrincipal(), query);
+        return response.unwrap(query);
     }
 
     @PostMapping

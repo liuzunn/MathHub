@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import org.mathhub.api.ApiExceptionHandler;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.SecurityConfig;
@@ -61,15 +63,97 @@ class CourseControllerTest {
     @Test
     void studentReceivesOnlyTheirOwnCourseList() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
-        when(courseService.listCourses(student)).thenReturn(List.of(
-                new CourseService.CourseView(4L, "MATH101", "数学建模方法与实践", "课程简介", 2L, "published")));
+        when(courseService.listCourses(eq(student), eq(PageQuery.legacy()))).thenReturn(
+                PageResponse.legacy(List.of(
+                        new CourseService.CourseView(4L, "MATH101", "数学建模方法与实践", "课程简介", 2L, "published"))));
 
         mvc.perform(get("/api/v1/courses").with(user(student)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].code").value("MATH101"))
                 .andExpect(jsonPath("$[0].ownerId").value(2));
 
-        verify(courseService).listCourses(student);
+        verify(courseService).listCourses(eq(student), eq(PageQuery.legacy()));
+    }
+
+    @Test
+    void pagedCourseListReturnsEnvelope() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 0, 20);
+        when(courseService.listCourses(student, query)).thenReturn(PageResponse.of(List.of(
+                new CourseService.CourseView(4L, "MATH101", "数学建模方法与实践", "课程简介", 2L, "published")),
+                3, query));
+
+        mvc.perform(get("/api/v1/courses").param("page", "0").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.items[0].code").value("MATH101"));
+    }
+
+    @Test
+    void sizeOnlyEntersPagedModeWithFirstPage() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 0, 10);
+        when(courseService.listCourses(student, query)).thenReturn(PageResponse.of(List.of(), 0, query));
+
+        mvc.perform(get("/api/v1/courses").param("size", "10").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.items").isArray());
+    }
+
+    @Test
+    void emptyPageBeyondLastKeepsTotal() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 3, 2);
+        when(courseService.listCourses(student, query)).thenReturn(PageResponse.of(List.of(), 5, query));
+
+        mvc.perform(get("/api/v1/courses").param("page", "3").param("size", "2").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(5))
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void invalidPageIsRejectedBeforeCallingTheService() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+
+        mvc.perform(get("/api/v1/courses").param("page", "-1").with(user(student)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.page").exists());
+
+        verify(courseService, never()).listCourses(any(), any());
+    }
+
+    @Test
+    void nonNumericPageReturnsValidationError() throws Exception {
+        mvc.perform(get("/api/v1/courses")
+                        .param("page", "abc")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.page").exists());
+    }
+
+    @Test
+    void oversizedSizeReturnsValidationError() throws Exception {
+        mvc.perform(get("/api/v1/courses")
+                        .param("size", "101")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.size").exists());
+    }
+
+    @Test
+    void blankPageParameterReturnsValidationError() throws Exception {
+        mvc.perform(get("/api/v1/courses")
+                        .param("page", "")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.page").exists());
     }
 
     @Test

@@ -1,5 +1,8 @@
 package org.mathhub.courses;
 
+import java.util.List;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -9,21 +12,43 @@ import org.springframework.http.HttpStatus;
 
 @Service
 public class CourseService {
+    private static final String COURSE_LIST = """
+            SELECT DISTINCT c.id, c.code, c.title, c.description, c.owner_id, c.status
+            FROM courses c LEFT JOIN course_members cm ON cm.course_id = c.id
+            WHERE c.owner_id = ? OR cm.user_id = ? OR ? = 1
+            ORDER BY c.title ASC, c.id ASC
+            """;
+    private static final String COURSE_COUNT = """
+            SELECT COUNT(DISTINCT c.id)
+            FROM courses c LEFT JOIN course_members cm ON cm.course_id = c.id
+            WHERE c.owner_id = ? OR cm.user_id = ? OR ? = 1
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public CourseService(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public java.util.List<CourseView> listCourses(org.mathhub.auth.MathHubUserPrincipal user) {
-        return jdbcTemplate.query("""
-                SELECT DISTINCT c.id, c.code, c.title, c.description, c.owner_id, c.status
-                FROM courses c LEFT JOIN course_members cm ON cm.course_id = c.id
-                WHERE c.owner_id = ? OR cm.user_id = ? OR ? = 1
-                ORDER BY c.title
-                """, (result, rowNumber) -> new CourseView(result.getLong("id"), result.getString("code"),
+    public PageResponse<CourseView> listCourses(org.mathhub.auth.MathHubUserPrincipal user, PageQuery query) {
+        int admin = user.getRoleCodes().contains("admin") ? 1 : 0;
+        if (!query.paged()) {
+            List<CourseView> items = jdbcTemplate.query(COURSE_LIST,
+                    (result, rowNumber) -> mapCourse(result), user.getId(), user.getId(), admin);
+            return PageResponse.legacy(items);
+        }
+        Long total = jdbcTemplate.queryForObject(COURSE_COUNT, Long.class,
+                user.getId(), user.getId(), admin);
+        List<CourseView> items = jdbcTemplate.query(COURSE_LIST + " LIMIT ? OFFSET ?",
+                (result, rowNumber) -> mapCourse(result),
+                user.getId(), user.getId(), admin, query.size(), query.offset());
+        return PageResponse.of(items, total == null ? 0 : total, query);
+    }
+
+    private CourseView mapCourse(java.sql.ResultSet result) throws java.sql.SQLException {
+        return new CourseView(result.getLong("id"), result.getString("code"),
                 result.getString("title"), result.getString("description"), result.getLong("owner_id"),
-                result.getString("status")), user.getId(), user.getId(), user.getRoleCodes().contains("admin") ? 1 : 0);
+                result.getString("status"));
     }
 
     @Transactional

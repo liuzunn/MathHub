@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import PaginationBar from '../components/PaginationBar.vue'
 import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
 import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
+import { usePagination, type PageEnvelope } from '../composables/usePagination'
 
 type Me = { id: number; username: string; displayName: string; roles: string[] }
 type Course = { id: number; code: string; title: string; description: string | null; ownerId: number; status: string }
@@ -23,12 +25,9 @@ type Candidate = { id: number; username: string; displayName: string; roles: str
 const route = useRoute()
 const me = ref<Me | null>(null)
 const course = ref<Course | null>(null)
-const resources = ref<Resource[]>([])
 const members = ref<Member[]>([])
 const candidates = ref<Candidate[]>([])
 const loading = ref(true)
-const resourcesLoading = ref(false)
-const resourcesError = ref('')
 const membersLoading = ref(false)
 const error = ref('')
 const errorKind = ref<'forbidden' | 'notfound' | 'other'>('other')
@@ -40,6 +39,26 @@ const selectedRole = ref<'student' | 'teacher'>('student')
 const adding = ref(false)
 const removingId = ref<number | null>(null)
 const previewTarget = ref<PreviewTarget | null>(null)
+
+const {
+  items: resources,
+  total: resourcesTotal,
+  page: resourcesPage,
+  size: resourcesSize,
+  loading: resourcesLoading,
+  error: resourcesError,
+  load: loadResourcePage,
+  goTo: goToResourcePage,
+  reset: resetResources,
+  dispose: disposeResources,
+} = usePagination<Resource>(async ({ page, size, signal }) => {
+  const response = await fetch(
+    `/api/v1/courses/${String(route.params.id)}/resources?page=${page}&size=${size}`,
+    { credentials: 'include', signal },
+  )
+  if (!response.ok) throw new Error('课程资料暂时无法加载，请稍后重试。')
+  return await response.json() as PageEnvelope<Resource>
+}, { size: 10 })
 
 const statusLabels: Record<string, string> = {
   published: '已发布',
@@ -131,18 +150,11 @@ async function responseMessage(response: Response, fallback: string) {
 }
 
 async function loadResources() {
-  resourcesLoading.value = true
-  resourcesError.value = ''
-  try {
-    const response = await fetch('/api/v1/courses/' + String(route.params.id) + '/resources', { credentials: 'include' })
-    if (!response.ok) throw new Error('课程资料暂时无法加载，请稍后重试。')
-    resources.value = await response.json() as Resource[]
-  } catch (cause) {
-    resources.value = []
-    resourcesError.value = cause instanceof Error ? cause.message : '课程资料暂时无法加载。'
-  } finally {
-    resourcesLoading.value = false
-  }
+  await loadResourcePage(0)
+}
+
+function changeResourcePage(target: number) {
+  void goToResourcePage(target)
 }
 
 async function loadCandidates() {
@@ -192,7 +204,7 @@ async function load() {
   notice.value = ''
   errorKind.value = 'other'
   course.value = null
-  resources.value = []
+  resetResources()
   members.value = []
   canManage.value = false
   try {
@@ -269,6 +281,7 @@ async function removeMember(member: Member) {
 }
 
 onMounted(load)
+onBeforeUnmount(disposeResources)
 watch(() => route.params.id, load)
 watch(selectedUserId, () => {
   if (!roleOptions.value.includes(selectedRole.value)) selectedRole.value = roleOptions.value[0]
@@ -319,7 +332,7 @@ watch(selectedUserId, () => {
         <section class="panel">
           <header class="panel-head">
             <h2>课程资料</h2>
-            <span>{{ resourcesLoading ? '加载中…' : resources.length + ' 份' }}</span>
+            <span>{{ resourcesLoading ? '加载中…' : resourcesTotal + ' 份' }}</span>
           </header>
           <p v-if="resourcesLoading" class="muted">正在加载课程资料…</p>
           <div v-else-if="resourcesError" class="inline-error">
@@ -348,6 +361,13 @@ watch(selectedUserId, () => {
             </li>
           </ul>
           <p v-else class="empty">这门课程还没有可查看的资料。已发布的学习资料会显示在这里。</p>
+          <PaginationBar
+            v-if="!resourcesLoading && !resourcesError && resourcesTotal > 0"
+            :total="resourcesTotal"
+            :page="resourcesPage"
+            :size="resourcesSize"
+            @change="changeResourcePage"
+          />
         </section>
 
         <section v-if="canManage" class="panel members">

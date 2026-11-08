@@ -63,6 +63,14 @@ class CatalogControllerTest {
     }
 
     @Test
+    void nonNumericYearReturnsValidationError() throws Exception {
+        mvc.perform(get("/api/v1/competitions/cmcm/items").param("year", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.year").exists());
+    }
+
+    @Test
     void competitionItemsArePublicAndFilterable() throws Exception {
         when(jdbcTemplate.queryForObject(contains("FROM competitions WHERE slug=?"), any(RowMapper.class), eq("cmcm")))
                 .thenReturn(new CatalogController.Competition("cmcm", "全国大学生数学建模竞赛", "组委会", "简介", null));

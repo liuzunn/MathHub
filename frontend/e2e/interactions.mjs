@@ -190,6 +190,61 @@ await run('admin-self-protection', 'admin', async (page) => {
   return `当前账号 @${me} 的停用按钮已禁用`
 })
 
+await run('pagination-legacy-and-envelope', 'student', async (page) => {
+  await page.goto(baseUrl + '/courses', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(700)
+  const result = await page.evaluate(async () => {
+    const legacy = await fetch('/api/v1/courses', { credentials: 'include' })
+    const legacyBody = await legacy.json()
+    const paged = await fetch('/api/v1/courses?page=0&size=10', { credentials: 'include' })
+    const pagedBody = await paged.json()
+    return {
+      legacyOk: legacy.ok,
+      legacyIsArray: Array.isArray(legacyBody),
+      pagedOk: paged.ok,
+      pagedHasItems: Array.isArray(pagedBody.items),
+      total: pagedBody.total,
+      page: pagedBody.page,
+      size: pagedBody.size,
+    }
+  })
+  if (!result.legacyOk || !result.legacyIsArray) throw new Error('旧调用未返回数组')
+  if (!result.pagedOk || !result.pagedHasItems) throw new Error('分页调用未返回 envelope')
+  if (result.page !== 0 || result.size !== 10) throw new Error(`回显异常：${result.page}/${result.size}`)
+  return `legacy array；paged total=${result.total}`
+})
+
+await run('pagination-stable-pages', 'student', async (page) => {
+  await page.goto(baseUrl + '/courses', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(700)
+  const data = await page.evaluate(async (course) => {
+    const fetchPage = async (target) => {
+      const response = await fetch(`/api/v1/courses/${course}/resources?page=${target}&size=2`, { credentials: 'include' })
+      return response.json()
+    }
+    return { first: await fetchPage(0), second: await fetchPage(1) }
+  }, courseId())
+  const { first, second } = data
+  if (!Array.isArray(first.items) || !Array.isArray(second.items)) throw new Error('响应不是分页 envelope')
+  if (first.total !== second.total) throw new Error(`两页 total 不一致：${first.total}/${second.total}`)
+  if (first.total < 1) return 'skip'
+  const ids = [...first.items, ...second.items].map((item) => item.id)
+  if (new Set(ids).size !== ids.length) throw new Error('两页存在重复条目')
+  if (ids.length !== Math.min(first.total, 4)) throw new Error(`并集数量异常：${ids.length}/${first.total}`)
+  return `total=${first.total}，两页无重复`
+})
+
+await run('pagination-ui-total', 'student', async (page) => {
+  await page.goto(baseUrl + '/courses', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  const bar = page.locator('.pagination')
+  if (!(await bar.count())) return 'skip'
+  const text = await bar.innerText()
+  if (!/共 \d+ 条/.test(text)) throw new Error(`未显示总数：${text}`)
+  if (!/第 1 \/ \d+ 页/.test(text)) throw new Error(`未显示页码：${text}`)
+  return text.replace(/\n/g, ' | ')
+})
+
 await run('login-throttle', null, async (page) => {
   await page.goto(baseUrl + '/login', { waitUntil: 'domcontentloaded' })
   const username = `e2e-${Date.now()}`

@@ -18,7 +18,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.mathhub.api.ApiExceptionHandler;
+import org.mathhub.api.PageQuery;
+import org.mathhub.api.PageResponse;
 import org.mathhub.auth.JdbcUserDetailsService;
 import org.mathhub.auth.MathHubUserPrincipal;
 import org.mathhub.auth.SecurityConfig;
@@ -64,6 +67,67 @@ class ResourceControllerTest {
     private ResourceService.ResourceView resource(String mimeType, String status) {
         return new ResourceService.ResourceView(5L, 3L, 2L, "第一讲 线性规划", "pdf", mimeType, 2048L,
                 "course", status, "checksum", "2026-11-01T08:00:00Z");
+    }
+
+    @Test
+    void resourceListKeepsLegacyArrayShape() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
+        when(resourceService.listForCourse(3L, student, PageQuery.legacy()))
+                .thenReturn(PageResponse.legacy(List.of(resource("application/pdf", "published"))));
+
+        mvc.perform(get("/api/v1/courses/3/resources").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("第一讲 线性规划"))
+                .andExpect(jsonPath("$[0].mimeType").value("application/pdf"));
+    }
+
+    @Test
+    void pagedResourceListReturnsEnvelope() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 1, 2);
+        when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
+        when(resourceService.listForCourse(3L, student, query))
+                .thenReturn(PageResponse.of(List.of(resource("application/pdf", "published")), 4, query));
+
+        mvc.perform(get("/api/v1/courses/3/resources")
+                        .param("page", "1")
+                        .param("size", "2")
+                        .with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(2))
+                .andExpect(jsonPath("$.items[0].title").value("第一讲 线性规划"));
+    }
+
+    @Test
+    void sizeOnlyOnResourceListEntersPagedMode() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 0, 10);
+        when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
+        when(resourceService.listForCourse(3L, student, query))
+                .thenReturn(PageResponse.of(List.of(), 0, query));
+
+        mvc.perform(get("/api/v1/courses/3/resources").param("size", "10").with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.items").isArray());
+    }
+
+    @Test
+    void invalidResourcePaginationIsRejected() throws Exception {
+        when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
+
+        mvc.perform(get("/api/v1/courses/3/resources")
+                        .param("page", "abc")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.page").exists());
+
+        verify(resourceService, never()).listForCourse(anyLong(), any(), any());
     }
 
     @Test

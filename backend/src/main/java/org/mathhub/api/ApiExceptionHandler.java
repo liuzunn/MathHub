@@ -15,6 +15,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,6 +40,26 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> invalidRelation() {
         return error(HttpStatus.CONFLICT, "RELATION_CONFLICT", "关联数据不存在或违反唯一性约束。", null);
+    }
+
+    @ExceptionHandler(InvalidPageParameterException.class)
+    public ResponseEntity<ApiErrorResponse> invalidPageParameter(InvalidPageParameterException exception) {
+        return error(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "请检查分页参数。",
+                Map.of(exception.getField(), exception.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiErrorResponse> typeMismatch(MethodArgumentTypeMismatchException exception) {
+        String field = exception.getName();
+        Class<?> requiredType = exception.getRequiredType();
+        String reason = requiredType != null && Number.class.isAssignableFrom(requiredType)
+                ? "必须为数字" : "参数格式不正确";
+        return error(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "请检查请求参数。", Map.of(field, reason));
+    }
+
+    @ExceptionHandler(NumberFormatException.class)
+    public ResponseEntity<ApiErrorResponse> numberFormat(NumberFormatException exception) {
+        return error(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "参数格式不正确。", null);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
