@@ -148,6 +148,18 @@ class CourseControllerTest {
     }
 
     @Test
+    void multipleInvalidPageParametersListEveryField() throws Exception {
+        mvc.perform(get("/api/v1/courses")
+                        .param("page", "abc")
+                        .param("size", "101")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details.page").exists())
+                .andExpect(jsonPath("$.details.size").exists());
+    }
+
+    @Test
     void blankPageParameterReturnsValidationError() throws Exception {
         mvc.perform(get("/api/v1/courses")
                         .param("page", "")

@@ -45,7 +45,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidPageParameterException.class)
     public ResponseEntity<ApiErrorResponse> invalidPageParameter(InvalidPageParameterException exception) {
         return error(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "请检查分页参数。",
-                Map.of(exception.getField(), exception.getMessage()));
+                exception.getDetails());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

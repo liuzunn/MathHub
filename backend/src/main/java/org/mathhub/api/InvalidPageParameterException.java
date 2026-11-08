@@ -1,15 +1,26 @@
 package org.mathhub.api;
 
-/** Invalid page/size input, mapped to 400 with a field-scoped details entry. */
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Invalid page/size input, mapped to 400 with one or more field-scoped details entries. */
 public class InvalidPageParameterException extends RuntimeException {
-    private final String field;
+    private final Map<String, String> details;
 
     public InvalidPageParameterException(String field, String reason) {
-        super(reason);
-        this.field = field;
+        this(Map.of(field, reason));
+    }
+
+    public InvalidPageParameterException(Map<String, String> details) {
+        super(details.values().stream().findFirst().orElse("分页参数无效"));
+        this.details = Map.copyOf(new LinkedHashMap<>(details));
     }
 
     public String getField() {
-        return field;
+        return details.keySet().iterator().next();
+    }
+
+    public Map<String, String> getDetails() {
+        return details;
     }
 }

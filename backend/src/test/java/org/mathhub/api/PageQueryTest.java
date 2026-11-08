@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 
 class PageQueryTest {
@@ -66,6 +68,15 @@ class PageQueryTest {
                 () -> PageQuery.parse("", null)).getField());
         assertEquals("size", assertThrows(InvalidPageParameterException.class,
                 () -> PageQuery.parse(null, "  ")).getField());
+    }
+
+    @Test
+    void multipleInvalidParametersAreReportedTogether() {
+        InvalidPageParameterException exception = assertThrows(InvalidPageParameterException.class,
+                () -> PageQuery.parse("-1", "101"));
+        assertEquals(Set.of("page", "size"), exception.getDetails().keySet());
+        assertEquals("必须为大于等于 0 的整数", exception.getDetails().get("page"));
+        assertEquals("必须为 1 到 100 之间的整数", exception.getDetails().get("size"));
     }
 
     @Test

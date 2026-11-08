@@ -1,5 +1,8 @@
 package org.mathhub.api;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Parsed pagination query. Presence of either raw parameter switches the response from the
  * legacy array to the pagination envelope; the parser keeps that decision explicit so services
@@ -17,13 +20,31 @@ public record PageQuery(boolean paged, int page, int size) {
         if (pageRaw == null && sizeRaw == null) {
             return legacy();
         }
-        int page = pageRaw == null ? 0 : parseInteger("page", pageRaw);
-        int size = sizeRaw == null ? DEFAULT_SIZE : parseInteger("size", sizeRaw);
-        if (page < 0) {
-            throw new InvalidPageParameterException("page", "必须为大于等于 0 的整数");
+        int page = 0;
+        int size = DEFAULT_SIZE;
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (pageRaw != null) {
+            Integer parsed = parseInteger("page", pageRaw, errors);
+            if (parsed != null) {
+                if (parsed < 0) {
+                    errors.put("page", "必须为大于等于 0 的整数");
+                } else {
+                    page = parsed;
+                }
+            }
         }
-        if (size < 1 || size > MAX_SIZE) {
-            throw new InvalidPageParameterException("size", "必须为 1 到 " + MAX_SIZE + " 之间的整数");
+        if (sizeRaw != null) {
+            Integer parsed = parseInteger("size", sizeRaw, errors);
+            if (parsed != null) {
+                if (parsed < 1 || parsed > MAX_SIZE) {
+                    errors.put("size", "必须为 1 到 " + MAX_SIZE + " 之间的整数");
+                } else {
+                    size = parsed;
+                }
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new InvalidPageParameterException(errors);
         }
         return new PageQuery(true, page, size);
     }
@@ -32,14 +53,16 @@ public record PageQuery(boolean paged, int page, int size) {
         return (long) page * size;
     }
 
-    private static int parseInteger(String field, String raw) {
+    private static Integer parseInteger(String field, String raw, Map<String, String> errors) {
         if (raw.isBlank()) {
-            throw new InvalidPageParameterException(field, "必须为整数");
+            errors.put(field, "必须为整数");
+            return null;
         }
         try {
             return Integer.parseInt(raw.strip());
         } catch (NumberFormatException exception) {
-            throw new InvalidPageParameterException(field, "必须为整数");
+            errors.put(field, "必须为整数");
+            return null;
         }
     }
 }
