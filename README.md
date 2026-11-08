@@ -42,6 +42,13 @@ npm run test:e2e
 
 The suite falls back to the system Edge channel when the bundled browser is unavailable, and reports `SKIP` for roles without credentials instead of passing silently. See [frontend/e2e/README.md](frontend/e2e/README.md).
 
+Component and unit tests use Vitest + `@vue/test-utils` under jsdom:
+
+```powershell
+cd frontend
+npm run test:unit
+```
+
 ```powershell
 cd backend
 mvn spring-boot:run
@@ -71,7 +78,7 @@ The bootstrap only creates the account when that username does not already exist
 `.github/workflows/ci.yml` runs on pushes and pull requests to `phase-2-identity-auth` and `main`:
 
 - **Backend tests** — JDK 21 with Maven cache, `mvn -B test` (all 76 controller/service tests are database-free and mock external services).
-- **Frontend build** — Node 22 with npm cache, `npm ci` and `npm run build`; the `dist` bundle is uploaded as an artifact.
+- **Frontend unit tests + build** — Node 22 with npm cache, `npm ci`, `npm run test:unit` (16 Vitest cases for the answer renderer, router guard, and assistant session state), then `npm run build`; the `dist` bundle is uploaded as an artifact.
 - **E2E smoke (optional)** — only runs when the repository variable `MATHHUB_E2E_URL` is set to a reachable environment; provide `MATHHUB_STUDENT_*`, `MATHHUB_TEACHER_*` and `MATHHUB_ADMIN_*` secrets. Without those credentials the suite marks role-specific cases as `SKIP` instead of passing silently.
 
 The workflow needs neither MySQL nor Ollama. Run the full interaction suite locally against a running stack as described in [frontend/e2e/README.md](frontend/e2e/README.md).

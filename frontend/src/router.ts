@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { createAuthGuard } from './router/guard'
 import HomePage from './pages/HomePage.vue'
 import LoginPage from './pages/LoginPage.vue'
 import DirectoryPage from './pages/DirectoryPage.vue'
@@ -30,20 +31,4 @@ export const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
-  const requiresAuth = to.meta.auth === true
-  const requiredRole = to.meta.role as string | undefined
-  if (!requiresAuth && !requiredRole) return true
-  try {
-    const response = await fetch('/api/v1/me', { credentials: 'include' })
-    if (!response.ok) return { path: '/login', query: { redirect: to.fullPath } }
-    const user = await response.json() as { roles?: string[] }
-    const roles = user.roles ?? []
-    if (requiredRole) {
-      return roles.includes(requiredRole) || roles.includes('admin') ? true : '/forbidden'
-    }
-    return true
-  } catch {
-    return { path: '/login', query: { redirect: to.fullPath } }
-  }
-})
+router.beforeEach(createAuthGuard())
