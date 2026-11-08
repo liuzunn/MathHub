@@ -14,10 +14,12 @@ describe('renderAnswer', () => {
   })
 
   it('renders inline math without leaving delimiters', () => {
-    const html = renderAnswer('公式 $a^2+b^2=c^2$ 结束')
-    expect(html).toContain('class="katex"')
-    expect(html).not.toContain('$a^2')
-    expect(html).not.toContain('\\(')
+    const dollar = renderAnswer('公式 $a^2+b^2=c^2$ 结束')
+    const paren = renderAnswer('公式 \\(x_1 + x_2\\) 结束')
+    expect(dollar).toContain('class="katex"')
+    expect(dollar).not.toContain('$a^2')
+    expect(paren).toContain('class="katex"')
+    expect(paren).not.toContain('\\(')
   })
 
   it('renders display math from both bracket and dollar syntax', () => {

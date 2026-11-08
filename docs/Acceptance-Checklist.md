@@ -223,7 +223,7 @@
 | 仓库内 E2E | ✅ | 新增 `frontend/e2e/`（11 条用例）与 `npm run test:e2e`；匹配版 Chromium 1254 安装到 `D:\AppData\Local\ms-playwright`（经 npmmirror 镜像下载），实测 **11 passed / 0 failed / 0 skipped**；无浏览器时自动回退系统 Edge |
 | 渲染修复复核 | ✅ | Edge 中历史 LaTeX 回答生成 6 个 KaTeX 节点、8 处粗体、2 个列表，无 `\[`/`\(` 残留；截图 `assistant-render-edge-1440.png` |
 | 前端组件测试（Vitest） | ✅ 16 例 | 新增 `vitest` + `@vue/test-utils` + `jsdom`；`tests/answerRenderer.spec.ts` 7 例（Markdown/KaTeX/图片禁用/XSS/链接）、`tests/routerGuard.spec.ts` 6 例、`tests/assistantPage.spec.ts` 3 例；`npm run test:unit` 通过，已接入 CI frontend job |
-| CI 工作流 | ✅ 已通过 | `.github/workflows/ci.yml`：后端 `mvn -B test`、前端 `npm ci && npm run test:unit && npm run build`、可选 E2E（`MATHHUB_E2E_URL` 仓库变量触发）。GitHub Actions 已确认 `6e47121`、`12a2516` 两次运行均为 **success**；含 Vitest 的 `ed8eb0c` 运行随后确认 |
+| CI 工作流 | ✅ 已通过 | `.github/workflows/ci.yml`：后端 `mvn -B test`、前端 `npm ci && npm run test:unit && npm run build`、可选 E2E（`MATHHUB_E2E_URL` 触发）。`73b7da1` 运行 [success](https://github.com/liuzunn/MathHub/actions/runs/42446698089)：Backend success / Frontend unit tests + build success / E2E skipped；更早 `6e47121`、`12a2516` 同样 success |
 | Markdown 图片外链硬化 | ✅ | `answerRenderer` 禁用 `image` 规则，`![alt](url)` 不再生成远程 `<img>`；esbuild + Node 断言：无 `<img>`/`src`、KaTeX 正常、XSS 仍被转义 |
 | E2E 本地复跑（2026-11-08） | ✅ | 启动开发栈（MySQL/AI/Ollama/后端/Vite）后执行 `npm run test:e2e`：**11 passed / 0 failed / 0 skipped**；含助手 LaTeX 渲染（KaTeX 6 节点）、资源拖放/预览/撤回确认、管理员审计与自我保护、登录限速 |
 | CI 首次远程运行 | ⏳ | `.github/workflows/ci.yml` 已推送；仓库为私有，本地无法用 API 读取 Actions 状态，需在 GitHub Actions 页面确认首次运行 |
