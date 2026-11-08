@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import PaginationBar from '../components/PaginationBar.vue'
 import { pageItems, pageQuery } from '../api/pagination'
 import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
+import { usePagination, type PageEnvelope } from '../composables/usePagination'
 import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
 
 type Course = { id: number; title: string; code: string }
@@ -27,7 +29,6 @@ type Ingestion = {
 }
 
 const courses = ref<Course[]>([])
-const resources = ref<Resource[]>([])
 const courseId = ref('')
 const title = ref('')
 const visibility = ref('course')
@@ -35,8 +36,6 @@ const file = ref<File | null>(null)
 const message = ref('')
 const messageTone = ref<'ok' | 'error'>('ok')
 const busy = ref(false)
-const resourcesLoading = ref(false)
-const resourcesError = ref('')
 const coursesError = ref('')
 const courseCode = ref('')
 const courseTitle = ref('')
@@ -51,6 +50,27 @@ const filterStatus = ref('')
 const keyword = ref('')
 const confirmState = ref<{ item: Resource; action: 'publish' | 'withdraw' } | null>(null)
 const confirming = ref(false)
+const {
+  items: resources,
+  total: resourcesTotal,
+  page: resourcesPage,
+  size: resourcesSize,
+  loading: resourcesLoading,
+  error: resourcesError,
+  load: loadResourcePage,
+  goTo: goToResourcePage,
+  reset: resetResources,
+  dispose: disposeResources,
+} = usePagination<Resource>(async ({ page, size, signal }) => {
+  if (!courseId.value) return { items: [], total: 0, page, size }
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (filterStatus.value) params.set('status', filterStatus.value)
+  if (keyword.value.trim()) params.set('q', keyword.value.trim())
+  const response = await request('/api/v1/courses/' + courseId.value + '/resources?' + params, { signal })
+  if (!response.ok) throw new Error('资源列表加载失败，请稍后重试。')
+  return await response.json() as PageEnvelope<Resource>
+}, { size: 10 })
+let filterTimer: ReturnType<typeof setTimeout> | undefined
 
 const statusFilters = [
   { value: '', label: '全部' },
@@ -75,12 +95,6 @@ const ingestionLabels: Record<string, string> = {
   failed: '失败',
 }
 const failedCount = computed(() => resources.value.filter((item) => item.status === 'failed').length)
-const filteredResources = computed(() => {
-  const query = keyword.value.trim().toLowerCase()
-  return resources.value.filter((item) =>
-    (!filterStatus.value || item.status === filterStatus.value)
-    && (!query || item.title.toLowerCase().includes(query)))
-})
 
 function statusLabel(value: string) {
   return statusLabels[value] ?? value
@@ -159,22 +173,15 @@ async function loadResources() {
   expandedId.value = null
   ingestion.value = null
   ingestionError.value = ''
-  resourcesError.value = ''
   if (!courseId.value) {
-    resources.value = []
+    resetResources()
     return
   }
-  resourcesLoading.value = true
-  try {
-    const response = await request('/api/v1/courses/' + courseId.value + '/resources?' + pageQuery(0, 100))
-    if (!response.ok) throw new Error('资源列表加载失败，请稍后重试。')
-    resources.value = pageItems(await response.json() as Resource[] | { items: Resource[] })
-  } catch (cause) {
-    resources.value = []
-    resourcesError.value = cause instanceof Error ? cause.message : '资源列表加载失败。'
-  } finally {
-    resourcesLoading.value = false
-  }
+  await loadResourcePage(0)
+}
+
+function changeResourcePage(target: number) {
+  void goToResourcePage(target)
 }
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -328,6 +335,18 @@ async function createCourse() {
   }
 }
 
+watch([filterStatus, keyword], () => {
+  clearTimeout(filterTimer)
+  filterTimer = setTimeout(() => {
+    if (courseId.value) void loadResourcePage(0)
+  }, 250)
+})
+
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer)
+  disposeResources()
+})
+
 onMounted(loadCourses)
 watch(courseId, () => {
   filterStatus.value = ''
@@ -414,7 +433,7 @@ watch(courseId, () => {
           <div class="panel-head">
             <h2>资源列表</h2>
             <span>
-              {{ resourcesLoading ? '加载中…' : resources.length + ' 份' }}
+              {{ resourcesLoading ? '加载中…' : resourcesTotal + ' 份' }}
               <em v-if="failedCount" class="failed-count">· 解析失败 {{ failedCount }} 份</em>
             </span>
           </div>
@@ -437,8 +456,8 @@ watch(courseId, () => {
               </div>
               <input v-model="keyword" class="search-input" type="search" placeholder="搜索资源标题" aria-label="搜索资源标题" />
             </div>
-            <ul v-if="filteredResources.length" class="resource-list">
-            <li v-for="item in filteredResources" :key="item.id" class="resource-item">
+            <ul v-if="resources.length" class="resource-list">
+            <li v-for="item in resources" :key="item.id" class="resource-item">
               <div class="resource-row">
                 <div class="resource-main">
                   <div class="resource-title">
@@ -486,6 +505,14 @@ watch(courseId, () => {
               没有匹配当前筛选条件的资源。
               <button type="button" class="inline-action" @click="filterStatus = ''; keyword = ''">清除筛选</button>
             </p>
+            <PaginationBar
+              v-if="resourcesTotal > 0"
+              :total="resourcesTotal"
+              :page="resourcesPage"
+              :size="resourcesSize"
+              :disabled="resourcesLoading"
+              @change="changeResourcePage"
+            />
           </template>
         </section>
       </template>

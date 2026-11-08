@@ -2,6 +2,7 @@ package org.mathhub.courses;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -67,7 +68,7 @@ class CourseControllerTest {
     @Test
     void studentReceivesOnlyTheirOwnCourseList() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
-        when(courseService.listCourses(eq(student), eq(PageQuery.legacy()))).thenReturn(
+        when(courseService.listCourses(eq(student), eq(PageQuery.legacy()), isNull(), isNull())).thenReturn(
                 PageResponse.legacy(List.of(
                         new CourseService.CourseView(4L, "MATH101", "数学建模方法与实践", "课程简介", 2L, "published"))));
 
@@ -76,14 +77,14 @@ class CourseControllerTest {
                 .andExpect(jsonPath("$[0].code").value("MATH101"))
                 .andExpect(jsonPath("$[0].ownerId").value(2));
 
-        verify(courseService).listCourses(eq(student), eq(PageQuery.legacy()));
+        verify(courseService).listCourses(eq(student), eq(PageQuery.legacy()), isNull(), isNull());
     }
 
     @Test
     void pagedCourseListReturnsEnvelope() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         PageQuery query = new PageQuery(true, 0, 20);
-        when(courseService.listCourses(student, query)).thenReturn(PageResponse.of(List.of(
+        when(courseService.listCourses(student, query, null, null)).thenReturn(PageResponse.of(List.of(
                 new CourseService.CourseView(4L, "MATH101", "数学建模方法与实践", "课程简介", 2L, "published")),
                 3, query));
 
@@ -96,10 +97,27 @@ class CourseControllerTest {
     }
 
     @Test
+    void courseFiltersAreForwarded() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 0, 10);
+        when(courseService.listCourses(student, query, "MATH", "published"))
+                .thenReturn(PageResponse.of(List.of(), 0, query));
+
+        mvc.perform(get("/api/v1/courses")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("q", "MATH")
+                        .param("status", "published")
+                        .with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
     void sizeOnlyEntersPagedModeWithFirstPage() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         PageQuery query = new PageQuery(true, 0, 10);
-        when(courseService.listCourses(student, query)).thenReturn(PageResponse.of(List.of(), 0, query));
+        when(courseService.listCourses(student, query, null, null)).thenReturn(PageResponse.of(List.of(), 0, query));
 
         mvc.perform(get("/api/v1/courses").param("size", "10").with(user(student)))
                 .andExpect(status().isOk())
@@ -112,7 +130,7 @@ class CourseControllerTest {
     void emptyPageBeyondLastKeepsTotal() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         PageQuery query = new PageQuery(true, 3, 2);
-        when(courseService.listCourses(student, query)).thenReturn(PageResponse.of(List.of(), 5, query));
+        when(courseService.listCourses(student, query, null, null)).thenReturn(PageResponse.of(List.of(), 5, query));
 
         mvc.perform(get("/api/v1/courses").param("page", "3").param("size", "2").with(user(student)))
                 .andExpect(status().isOk())
@@ -129,7 +147,7 @@ class CourseControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.details.page").exists());
 
-        verify(courseService, never()).listCourses(any(), any());
+        verify(courseService, never()).listCourses(any(), any(), any(), any());
     }
 
     @Test

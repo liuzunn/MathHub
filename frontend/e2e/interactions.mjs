@@ -296,6 +296,67 @@ await run('legacy-pagination-metric', 'admin', async (page) => {
   return `${body.measurements?.[0]?.value ?? 0} 次 legacy 调用`
 })
 
+await run('search-grouped-results', 'student', async (page) => {
+  await page.goto(baseUrl + '/search?q=' + encodeURIComponent('双端'), { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1000)
+  const summary = await page.locator('.summary').innerText()
+  if (!/共 \d+ 条结果/.test(summary)) throw new Error(`搜索摘要异常：${summary}`)
+  const panels = await page.locator('.panel').count()
+  if (panels < 2) throw new Error(`搜索页分组不足：${panels}`)
+
+  const tool = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/search?q=Python&type=tool&limit=5', { credentials: 'include' })
+    return response.json()
+  })
+  if (!Array.isArray(tool.tools) || !tool.tools.length) throw new Error('类型过滤未返回工具结果')
+  if (tool.courses.length || tool.resources.length) throw new Error('类型过滤泄漏其它分组')
+  return `${summary}，panels=${panels}，tools=${tool.tools.length}`
+})
+
+await run('latest-resources', 'student', async (page) => {
+  await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1000)
+  const rows = await page.evaluate(async () => {
+    const response = await fetch('/api/v1/resources/latest?limit=5', { credentials: 'include' })
+    return response.json()
+  })
+  if (!Array.isArray(rows) || rows.length > 5) throw new Error('最新资料返回异常')
+  if (rows.some((row) => !row.courseId || !row.title)) throw new Error('最新资料字段缺失')
+  const cards = await page.locator('.latest-card').count()
+  if (rows.length && cards !== rows.length) throw new Error(`首页卡片数量不一致：${cards}/${rows.length}`)
+  return `${rows.length} 条，首页卡片 ${cards}`
+})
+
+await run('directory-course-filter', 'student', async (page) => {
+  await page.goto(baseUrl + '/courses', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  const before = await page.locator('.grid .item').count()
+  await page.locator('.directory-filters input').fill('双端')
+  await page.waitForTimeout(900)
+  const filtered = await page.locator('.grid .item').count()
+  const countText = await page.locator('.directory-count').innerText()
+  if (!/共 \d+ 条/.test(countText)) throw new Error('目录总数未显示')
+  if (filtered > before) throw new Error('筛选后条目增加')
+  await page.locator('.directory-filters input').fill('不存在的课程关键词')
+  await page.waitForTimeout(900)
+  const none = await page.locator('.grid .item').count()
+  if (none !== 0) throw new Error(`无结果筛选仍显示 ${none} 条`)
+  return `${before} -> ${filtered} -> ${none}，${countText}`
+})
+
+await run('resource-manager-pagination', 'teacher', async (page) => {
+  await page.goto(baseUrl + '/teacher/resources', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1200)
+  const bar = await page.locator('.pagination').innerText()
+  if (!/共 \d+ 条/.test(bar)) throw new Error(`资源分页条异常：${bar}`)
+  const rows = await page.locator('.resource-item').count()
+  if (!rows) throw new Error('资源列表为空')
+  await page.locator('.search-input').fill('不存在的资源关键词')
+  await page.waitForTimeout(800)
+  if (await page.locator('.resource-item').count()) throw new Error('资源筛选未生效')
+  return `${rows} 行，${bar.split('\n')[0]}`
+})
+
 await run('login-throttle', null, async (page) => {
   await page.goto(baseUrl + '/login', { waitUntil: 'domcontentloaded' })
   const username = `e2e-${Date.now()}`

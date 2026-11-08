@@ -77,7 +77,7 @@ class ResourceControllerTest {
     void resourceListKeepsLegacyArrayShape() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
-        when(resourceService.listForCourse(3L, student, PageQuery.legacy()))
+        when(resourceService.listForCourse(3L, student, PageQuery.legacy(), null, null))
                 .thenReturn(PageResponse.legacy(List.of(resource("application/pdf", "published"))));
 
         mvc.perform(get("/api/v1/courses/3/resources").with(user(student)))
@@ -91,7 +91,7 @@ class ResourceControllerTest {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         PageQuery query = new PageQuery(true, 1, 2);
         when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
-        when(resourceService.listForCourse(3L, student, query))
+        when(resourceService.listForCourse(3L, student, query, null, null))
                 .thenReturn(PageResponse.of(List.of(resource("application/pdf", "published")), 4, query));
 
         mvc.perform(get("/api/v1/courses/3/resources")
@@ -106,11 +106,29 @@ class ResourceControllerTest {
     }
 
     @Test
+    void resourceFiltersAreForwarded() throws Exception {
+        MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
+        PageQuery query = new PageQuery(true, 0, 10);
+        when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
+        when(resourceService.listForCourse(3L, student, query, "讲义", "published"))
+                .thenReturn(PageResponse.of(List.of(), 0, query));
+
+        mvc.perform(get("/api/v1/courses/3/resources")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("q", "讲义")
+                        .param("status", "published")
+                        .with(user(student)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
+    @Test
     void sizeOnlyOnResourceListEntersPagedMode() throws Exception {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         PageQuery query = new PageQuery(true, 0, 10);
         when(courseAuthorization.canReadCourse(any(), eq(3L))).thenReturn(true);
-        when(resourceService.listForCourse(3L, student, query))
+        when(resourceService.listForCourse(3L, student, query, null, null))
                 .thenReturn(PageResponse.of(List.of(), 0, query));
 
         mvc.perform(get("/api/v1/courses/3/resources").param("size", "10").with(user(student)))
@@ -131,7 +149,7 @@ class ResourceControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.details.page").exists());
 
-        verify(resourceService, never()).listForCourse(anyLong(), any(), any());
+        verify(resourceService, never()).listForCourse(anyLong(), any(), any(), any(), any());
     }
 
     @Test

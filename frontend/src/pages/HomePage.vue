@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { siComsol, siJetbrains, siLatex, siOrigin, siPosit, siPython, siWolframmathematica, siZotero } from 'simple-icons'
 import ToolIcon from '../components/icons/ToolIcon.vue'
 import ContentMark from '../components/ContentMark.vue'
 import { pageItems, pageQuery } from '../api/pagination'
 
 type HomeMe = { displayName: string; roles: string[] }
+const router = useRouter()
 const me = ref<HomeMe | null>(null)
 const userRole = computed(() => me.value?.roles?.includes('admin') ? 'admin' : me.value?.roles?.includes('teacher') ? 'teacher' : 'student')
 const workspacePath = computed(() => userRole.value === 'teacher' ? '/teacher' : userRole.value === 'admin' ? '/admin' : '/student')
@@ -44,15 +45,9 @@ onMounted(() => {
 })
 onBeforeUnmount(() => motionPreference?.removeEventListener('change', syncMotionPreference))
 
-function focusResults() {
-  const targetId = visibleTools.value.length
-    ? 'tools'
-    : visibleCourses.value.length
-      ? 'courses'
-      : visibleCompetitions.value.length
-        ? 'competitions'
-        : 'tools'
-  document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+function submitSearch() {
+  const value = query.value.trim()
+  if (value) void router.push({ path: '/search', query: { q: value } })
 }
 
 const categories = ['全部', '建模软件', '编程计算', '数据分析', '科研效率']
@@ -106,6 +101,20 @@ const competitions = ref<CompetitionCard[]>([
   { name: '全国大学生数学建模竞赛', label: '中国工业与应用数学学会', description: '面向高校学生的年度数学建模赛事', mark: '全国', url: 'https://www.mcm.edu.cn/' },
   { name: '美国大学生数学建模竞赛', label: 'COMAP', description: '培养跨学科问题分析与英文写作能力', mark: '美国', url: 'https://www.comap.com/contests/mcm-icm' },
 ])
+type LatestResource = { id: number; courseId: number; courseTitle: string; title: string; mimeType: string | null; createdAt: string }
+const latestResources = ref<LatestResource[]>([])
+function resourceType(mime: string | null) {
+  if (!mime) return '文件'
+  if (mime === 'application/pdf') return 'PDF'
+  if (mime.includes('wordprocessingml')) return 'Word'
+  if (mime.includes('presentationml')) return 'PowerPoint'
+  return mime.split('/').pop()?.toUpperCase() ?? '文件'
+}
+function resourceDate(value: string) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN')
+}
+
 onMounted(async () => {
   try {
     const coursesResponse = await fetch('/api/v1/courses?' + pageQuery(0, 3), { credentials: 'include' })
@@ -128,24 +137,32 @@ onMounted(async () => {
   }
   try {
     const response = await fetch('/api/v1/competitions')
-    if (!response.ok) return
-    const items = await response.json() as Array<{ slug: string; name: string; organizer?: string; summary?: string; officialUrl?: string }>
-    if (!items.length) return
-    const priority = ['cmcm', 'mcm-icm', 'mathorcup', 'dbss-mcm', 'apmcm', 'tzmcm', 'wuyi-mcm', 'huawei-mcm', 'huashu-mcm', 'shenzhen-mcm']
-    const ordered = [...items].sort((left, right) => {
-      const leftIndex = priority.indexOf(left.slug)
-      const rightIndex = priority.indexOf(right.slug)
-      return (leftIndex < 0 ? priority.length : leftIndex) - (rightIndex < 0 ? priority.length : rightIndex)
-    })
-    competitions.value = ordered.slice(0, 8).map((item) => ({
-      name: item.name,
-      label: item.organizer || '赛事',
-      description: item.summary || '',
-      mark: markFor(item.name),
-      url: item.officialUrl || undefined,
-    }))
+    if (response.ok) {
+      const items = await response.json() as Array<{ slug: string; name: string; organizer?: string; summary?: string; officialUrl?: string }>
+      if (items.length) {
+        const priority = ['cmcm', 'mcm-icm', 'mathorcup', 'dbss-mcm', 'apmcm', 'tzmcm', 'wuyi-mcm', 'huawei-mcm', 'huashu-mcm', 'shenzhen-mcm']
+        const ordered = [...items].sort((left, right) => {
+          const leftIndex = priority.indexOf(left.slug)
+          const rightIndex = priority.indexOf(right.slug)
+          return (leftIndex < 0 ? priority.length : leftIndex) - (rightIndex < 0 ? priority.length : rightIndex)
+        })
+        competitions.value = ordered.slice(0, 8).map((item) => ({
+          name: item.name,
+          label: item.organizer || '赛事',
+          description: item.summary || '',
+          mark: markFor(item.name),
+          url: item.officialUrl || undefined,
+        }))
+      }
+    }
   } catch {
     // keep the static fallback cards when the API is unavailable
+  }
+  try {
+    const response = await fetch('/api/v1/resources/latest?limit=5', { credentials: 'include' })
+    if (response.ok) latestResources.value = await response.json() as LatestResource[]
+  } catch {
+    latestResources.value = []
   }
 })
 const visibleCompetitions = computed(() => competitions.value.filter((item) =>
@@ -172,7 +189,7 @@ const visibleCompetitions = computed(() => competitions.value.filter((item) =>
           <div class="eyebrow"><span class="eyebrow-dot"></span> 数学建模 · 科研学习 · 竞赛实践</div>
           <h1>让知识流动，<br /><span>让建模更有力量。</span></h1>
           <p>从数学建模到人工智能，从理论学习到竞赛实践，<br class="desktop-break" />构建你的智能科研学习空间。</p>
-          <form class="search-box" @submit.prevent="focusResults">
+          <form class="search-box" @submit.prevent="submitSearch">
             <span class="search-icon">⌕</span><input v-model="query" aria-label="搜索课程、工具与竞赛" placeholder="搜索课程、工具或竞赛..." /><kbd>↵</kbd>
           </form>
           <div class="hero-links"><a href="#courses">探索课程 <span>↗</span></a><a href="#competitions">了解竞赛 <span>↗</span></a></div>
@@ -205,6 +222,18 @@ const visibleCompetitions = computed(() => competitions.value.filter((item) =>
       <section id="courses" class="section course-section">
         <div class="section-heading"><div><div class="section-kicker">LEARN BY DOING</div><h2>从课程开始，逐步建立模型直觉</h2><p>以下为当前账号可访问的课程；未登录或暂无课程时展示示例卡片。</p></div><RouterLink class="text-link" to="/courses">打开课程目录 ↗</RouterLink></div>
         <div v-if="visibleCourses.length" class="course-grid"><article v-for="course in visibleCourses" :key="course.title" class="course-card"><div class="course-art" :class="course.color"><ContentMark class="course-mark" kind="course" :label="course.mark" /><span class="course-orbit"></span></div><div class="course-info"><span class="course-label">{{ course.label }}</span><h3>{{ course.title }}</h3><p>{{ course.detail }}</p><div class="course-meta">{{ course.meta }}</div></div></article></div><div v-else class="search-empty">没有匹配的课程。</div>
+      </section>
+
+      <section v-if="latestResources.length" id="latest" class="section latest-section">
+        <div class="section-heading"><div><div class="section-kicker">JUST PUBLISHED</div><h2>最新资料</h2><p>来自当前账号可读课程的最新已发布资料。</p></div><RouterLink class="text-link" to="/courses">浏览全部课程 ↗</RouterLink></div>
+        <div class="latest-grid">
+          <RouterLink v-for="item in latestResources" :key="item.id" class="latest-card" :to="'/courses/' + item.courseId">
+            <span class="latest-type">{{ resourceType(item.mimeType) }}</span>
+            <strong>{{ item.title }}</strong>
+            <small>{{ item.courseTitle }}<template v-if="item.createdAt"> · {{ resourceDate(item.createdAt) }}</template></small>
+            <span class="latest-arrow" aria-hidden="true">查看课程 →</span>
+          </RouterLink>
+        </div>
       </section>
 
       <section id="competitions" class="section competition-section"><div class="section-heading"><div><div class="section-kicker">MAKE IT COUNT</div><h2>把知识带到赛场</h2><p>以下为平台已发布的赛事，完整名单与官网链接见竞赛中心。</p></div><RouterLink class="text-link" to="/competitions">打开竞赛目录 ↗</RouterLink></div><div v-if="visibleCompetitions.length" class="competition-grid"><article v-for="item in visibleCompetitions" :key="item.name" class="competition-card"><ContentMark class="competition-mark" kind="competition" :label="item.mark" /><div><span class="course-label">{{ item.label }}</span><h3>{{ item.name }}</h3><p>{{ item.description }}</p><a v-if="item.url" class="competition-link" :href="item.url" target="_blank" rel="noopener noreferrer">访问官网 ↗</a></div></article></div><div v-else class="search-empty">没有匹配的竞赛。</div></section>

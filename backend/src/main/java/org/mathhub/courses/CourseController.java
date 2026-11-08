@@ -40,6 +40,8 @@ public class CourseController {
     public Object listCourses(
             @RequestParam(required = false) String page,
             @RequestParam(required = false) String size,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
             Authentication authentication) {
         PageQuery query = PageQuery.parse(page, size);
         if (!query.paged()) {
@@ -47,7 +49,7 @@ public class CourseController {
             LOG.debug("legacy pagination call endpoint=GET /api/v1/courses");
         }
         PageResponse<CourseService.CourseView> response = courseService.listCourses(
-                (MathHubUserPrincipal) authentication.getPrincipal(), query);
+                (MathHubUserPrincipal) authentication.getPrincipal(), query, q, status);
         return response.unwrap(query);
     }
 

@@ -57,25 +57,37 @@ public class ResourceService {
         catch (RuntimeException e) { storage.deleteQuietly(key); throw e; }
     }
 
-    public PageResponse<ResourceView> listForCourse(long courseId, MathHubUserPrincipal user, PageQuery query) {
+    public PageResponse<ResourceView> listForCourse(long courseId, MathHubUserPrincipal user, PageQuery query,
+                                                    String keyword, String status) {
         boolean admin = user.getRoleCodes().contains("admin");
-        String visibility = """
+        StringBuilder where = new StringBuilder("""
                 FROM resources r JOIN courses c ON c.id=r.course_id
                 WHERE r.course_id=? AND (r.status='published' OR r.uploader_id=? OR c.owner_id=? OR ?=1)
-                """;
+                """);
+        List<Object> arguments = new java.util.ArrayList<>(List.of(courseId, user.getId(), user.getId(), admin ? 1 : 0));
+        if (keyword != null && !keyword.isBlank()) {
+            where.append(" AND r.title LIKE ?");
+            arguments.add("%" + keyword.strip() + "%");
+        }
+        if (status != null && !status.isBlank()) {
+            where.append(" AND r.status = ?");
+            arguments.add(status.strip());
+        }
         if (!query.paged()) {
             List<ResourceView> items = jdbc.query("""
                     SELECT r.id,r.course_id,r.uploader_id,r.title,r.resource_type,r.mime_type,r.size_bytes,r.visibility,r.status,r.checksum,r.created_at
-                    """ + visibility + " ORDER BY r.created_at DESC, r.id DESC",
-                    (r,n)->map(r), courseId, user.getId(), user.getId(), admin ? 1 : 0);
+                    """ + where + " ORDER BY r.created_at DESC, r.id DESC",
+                    (r,n)->map(r), arguments.toArray());
             return PageResponse.legacy(items);
         }
-        Long total = jdbc.queryForObject("SELECT COUNT(*) " + visibility, Long.class,
-                courseId, user.getId(), user.getId(), admin ? 1 : 0);
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + where, Long.class, arguments.toArray());
+        List<Object> pageArguments = new java.util.ArrayList<>(arguments);
+        pageArguments.add(query.size());
+        pageArguments.add(query.offset());
         List<ResourceView> items = jdbc.query("""
                 SELECT r.id,r.course_id,r.uploader_id,r.title,r.resource_type,r.mime_type,r.size_bytes,r.visibility,r.status,r.checksum,r.created_at
-                """ + visibility + " ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?",
-                (r,n)->map(r), courseId, user.getId(), user.getId(), admin ? 1 : 0, query.size(), query.offset());
+                """ + where + " ORDER BY r.created_at DESC, r.id DESC LIMIT ? OFFSET ?",
+                (r,n)->map(r), pageArguments.toArray());
         return PageResponse.of(items, total == null ? 0 : total, query);
     }
     public ResourceView get(long id) {

@@ -12,16 +12,15 @@ import org.springframework.http.HttpStatus;
 
 @Service
 public class CourseService {
-    private static final String COURSE_LIST = """
+    private static final String COURSE_SELECT = """
             SELECT DISTINCT c.id, c.code, c.title, c.description, c.owner_id, c.status
             FROM courses c LEFT JOIN course_members cm ON cm.course_id = c.id
-            WHERE c.owner_id = ? OR cm.user_id = ? OR ? = 1
-            ORDER BY c.title ASC, c.id ASC
+            WHERE (c.owner_id = ? OR cm.user_id = ? OR ? = 1)
             """;
     private static final String COURSE_COUNT = """
             SELECT COUNT(DISTINCT c.id)
             FROM courses c LEFT JOIN course_members cm ON cm.course_id = c.id
-            WHERE c.owner_id = ? OR cm.user_id = ? OR ? = 1
+            WHERE (c.owner_id = ? OR cm.user_id = ? OR ? = 1)
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -30,18 +29,36 @@ public class CourseService {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public PageResponse<CourseView> listCourses(org.mathhub.auth.MathHubUserPrincipal user, PageQuery query) {
+    public PageResponse<CourseView> listCourses(org.mathhub.auth.MathHubUserPrincipal user, PageQuery query,
+                                                String keyword, String status) {
         int admin = user.getRoleCodes().contains("admin") ? 1 : 0;
+        String filters = "";
+        java.util.List<Object> arguments = new java.util.ArrayList<>();
+        arguments.add(user.getId());
+        arguments.add(user.getId());
+        arguments.add(admin);
+        if (keyword != null && !keyword.isBlank()) {
+            filters += " AND (c.title LIKE ? OR c.code LIKE ? OR c.description LIKE ?)";
+            String like = "%" + keyword.strip() + "%";
+            arguments.add(like);
+            arguments.add(like);
+            arguments.add(like);
+        }
+        if (status != null && !status.isBlank()) {
+            filters += " AND c.status = ?";
+            arguments.add(status.strip());
+        }
         if (!query.paged()) {
-            List<CourseView> items = jdbcTemplate.query(COURSE_LIST,
-                    (result, rowNumber) -> mapCourse(result), user.getId(), user.getId(), admin);
+            List<CourseView> items = jdbcTemplate.query(COURSE_SELECT + filters + " ORDER BY c.title ASC, c.id ASC",
+                    (result, rowNumber) -> mapCourse(result), arguments.toArray());
             return PageResponse.legacy(items);
         }
-        Long total = jdbcTemplate.queryForObject(COURSE_COUNT, Long.class,
-                user.getId(), user.getId(), admin);
-        List<CourseView> items = jdbcTemplate.query(COURSE_LIST + " LIMIT ? OFFSET ?",
-                (result, rowNumber) -> mapCourse(result),
-                user.getId(), user.getId(), admin, query.size(), query.offset());
+        Long total = jdbcTemplate.queryForObject(COURSE_COUNT + filters, Long.class, arguments.toArray());
+        java.util.List<Object> pageArguments = new java.util.ArrayList<>(arguments);
+        pageArguments.add(query.size());
+        pageArguments.add(query.offset());
+        List<CourseView> items = jdbcTemplate.query(COURSE_SELECT + filters + " ORDER BY c.title ASC, c.id ASC LIMIT ? OFFSET ?",
+                (result, rowNumber) -> mapCourse(result), pageArguments.toArray());
         return PageResponse.of(items, total == null ? 0 : total, query);
     }
 

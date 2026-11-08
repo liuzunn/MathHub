@@ -45,6 +45,8 @@ public class ResourceController {
     public Object list(@PathVariable long courseId,
                        @RequestParam(required=false) String page,
                        @RequestParam(required=false) String size,
+                       @RequestParam(required=false) String q,
+                       @RequestParam(required=false) String status,
                        Authentication auth){
         PageQuery query = PageQuery.parse(page, size);
         if (!query.paged()) {
@@ -52,7 +54,7 @@ public class ResourceController {
             LOG.debug("legacy pagination call endpoint=GET /api/v1/courses/{}/resources", courseId);
         }
         PageResponse<ResourceService.ResourceView> response = service.listForCourse(
-                courseId, (MathHubUserPrincipal) auth.getPrincipal(), query);
+                courseId, (MathHubUserPrincipal) auth.getPrincipal(), query, q, status);
         return response.unwrap(query);
     }
     @GetMapping("/resources/{resourceId}")

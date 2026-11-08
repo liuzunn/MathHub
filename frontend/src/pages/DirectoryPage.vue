@@ -9,6 +9,10 @@ const route = useRoute()
 const legacyItems = ref<Array<Record<string, unknown>>>([])
 const loading = ref(false)
 const error = ref('')
+const filterQuery = ref('')
+const courseStatus = ref('')
+const toolCategory = ref('')
+let filterTimer: ReturnType<typeof setTimeout> | undefined
 
 const directoryTitles: Record<string, string> = {
   courses: '课程目录',
@@ -28,6 +32,23 @@ function detailLink(item: Record<string, unknown>) {
 }
 
 const isCourses = computed(() => directoryKey() === 'courses')
+const toolCategories = computed(() => {
+  const values = new Set<string>()
+  for (const item of legacyItems.value) {
+    const category = String(item.category ?? '').trim()
+    if (category) values.add(category)
+  }
+  return [...values]
+})
+const visibleLegacyItems = computed(() => {
+  const query = filterQuery.value.trim().toLowerCase()
+  return legacyItems.value.filter((item) => {
+    if (directoryKey() === 'tools' && toolCategory.value && String(item.category ?? '') !== toolCategory.value) return false
+    if (!query) return true
+    return `${item.name ?? item.title ?? ''} ${item.organizer ?? ''} ${item.category ?? ''} ${item.summary ?? item.description ?? ''}`
+      .toLowerCase().includes(query)
+  })
+})
 const {
   items: courseItems,
   total: courseTotal,
@@ -40,7 +61,10 @@ const {
   reset: resetCourses,
   dispose: disposeCourses,
 } = usePagination<Record<string, unknown>>(async ({ page, size, signal }) => {
-  const response = await fetch(`/api/v1/courses?page=${page}&size=${size}`, {
+  const params = new URLSearchParams({ page: String(page), size: String(size) })
+  if (filterQuery.value.trim()) params.set('q', filterQuery.value.trim())
+  if (courseStatus.value) params.set('status', courseStatus.value)
+  const response = await fetch(`/api/v1/courses?${params}`, {
     credentials: 'include',
     signal,
   })
@@ -49,7 +73,7 @@ const {
   return await response.json() as PageEnvelope<Record<string, unknown>>
 }, { size: 10 })
 
-const items = computed(() => isCourses.value ? courseItems.value : legacyItems.value)
+const items = computed(() => isCourses.value ? courseItems.value : visibleLegacyItems.value)
 const busy = computed(() => isCourses.value ? courseLoading.value : loading.value)
 const currentError = computed(() => isCourses.value ? courseError.value : error.value)
 
@@ -78,9 +102,22 @@ function changeCoursePage(target: number) {
   void goToCoursePage(target)
 }
 
+watch([filterQuery, courseStatus, toolCategory], () => {
+  clearTimeout(filterTimer)
+  filterTimer = setTimeout(() => {
+    if (isCourses.value) void loadCoursePage(0)
+  }, 250)
+})
+
 onMounted(load)
-onBeforeUnmount(disposeCourses)
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer)
+  disposeCourses()
+})
 watch(() => route.meta.directory, async () => {
+  filterQuery.value = ''
+  courseStatus.value = ''
+  toolCategory.value = ''
   resetCourses()
   await load()
 })
@@ -94,6 +131,20 @@ watch(() => route.meta.directory, async () => {
       <span class="section-kicker">EXPLORE MATHHUB</span>
       <h1>{{ title() }}</h1>
       <p class="intro">目录内容来自平台 API；课程仅显示当前账号可访问的课程。点击任意卡片查看详情。</p>
+
+      <div class="directory-filters">
+        <input v-model="filterQuery" type="search" :placeholder="'搜索' + title()" aria-label="搜索目录" />
+        <select v-if="isCourses" v-model="courseStatus" aria-label="按课程状态筛选">
+          <option value="">全部状态</option>
+          <option value="published">已发布</option>
+          <option value="draft">草稿</option>
+        </select>
+        <select v-if="directoryKey() === 'tools'" v-model="toolCategory" aria-label="按工具分类筛选">
+          <option value="">全部分类</option>
+          <option v-for="category in toolCategories" :key="category" :value="category">{{ category }}</option>
+        </select>
+        <span class="directory-count">共 {{ isCourses ? courseTotal : items.length }} 条</span>
+      </div>
 
       <p v-if="busy" class="hint" role="status">正在加载…</p>
       <p v-else-if="currentError" class="error" role="status">
@@ -146,6 +197,11 @@ watch(() => route.meta.directory, async () => {
 .error{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--mh-error-fg,#a74650);font-size:13px}
 .error button{border:0;background:transparent;color:var(--mh-accent,#6d64c8);font-size:13px;cursor:pointer;padding:0}
 .error a{color:var(--mh-accent,#6d64c8);font-size:13px}
+.directory-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}
+.directory-filters input,.directory-filters select{height:38px;border:1px solid var(--mh-line,#e4e2f0);border-radius:9px;background:#fff;color:inherit;font:inherit;font-size:12px;padding:0 11px}
+.directory-filters input{flex:1;min-width:180px}
+.directory-filters input:focus,.directory-filters select:focus{outline:none;border-color:var(--mh-accent,#6d64c8);box-shadow:var(--mh-focus-ring,0 0 0 3px rgb(109 100 200 / 18%))}
+.directory-count{margin-left:auto;color:var(--mh-muted,#85889b);font-size:11px}
 @media(max-width:560px){
   .directory{padding:28px 16px 56px}
   .back{margin-bottom:32px}
