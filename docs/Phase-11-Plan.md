@@ -87,6 +87,8 @@
 | 前端一次性迁移量大 | 兼容期 + 逐页迁移，B2 收尾 |
 | 兼容分支长期残留 | 第二阶段强制移除，验收清单登记 |
 
+> B1 实施完成（2026-11-08）：契约 v0.2 已评审；后端 `PageQuery/PageResponse`、两个端点、97 例测试，前端 `usePagination/PaginationBar` 与两个页面，E2E 14 例均通过。详见 `docs/Acceptance-Checklist.md` 第 10 节，提交 `2852eca`。
+
 ## 4. B3：测试扩展与内容发现
 
 - Vitest：分页组件/组合函数、课程详情成员管理、资源失败重试/预览弹窗、教师反馈、管理员筛选；目标从 16 例扩到 30+，CI 上传 coverage artifact（暂不设硬阈值）。

@@ -2,7 +2,7 @@
 
 截图用于设计审计与验收证据，统一由 Playwright 在 Chromium 下以 1x 缩放、`prefers-reduced-motion: reduce` 拍摄。拍摄日期：2026-11-07（Phase 10）。
 
-## 本轮（Phase 10）
+## 本轮（Phase 10–11）
 
 | 文件 | 页面 | 视口 |
 |---|---|---|
@@ -20,6 +20,8 @@
 | `assistant-render-1440.png` | 回答渲染（markdown-it + KaTeX） | 1440 |
 | `assistant-render-edge-1440.png` | 回答渲染复核（系统 Edge，公式/列表/粗体） | 1440 |
 | `assistant-citations-1440.png` | PDF 第 1 页与 PPTX 第 2 张幻灯片引用 | 1440 |
+| `pagination-courses-1440.png` / `pagination-courses-390.png` | 课程目录分页条 | 1440 / 390 |
+| `pagination-resources-1440.png` / `pagination-resources-390.png` | 课程资料分页条 | 1440 / 390 |
 | `assistant-390.png` | AI 助手移动端 | 390 |
 | `teacher-feedback-1440.png` | 教师问答反馈概览 | 1440 |
 | `admin-users-1440.png` / `admin-users-390.png` | 管理员账号与角色 | 1440 / 390 |

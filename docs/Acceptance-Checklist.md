@@ -68,7 +68,8 @@
 
 | 层 | 命令 | 结果 |
 |---|---|---|
-| 后端单测 | `cd backend; mvn test` | **76 例通过**（2026-11-07 复跑；新增 controller 集成测试 41 例，覆盖安全过滤链、方法级授权、CSRF、校验与错误结构） |
+| 后端单测 | `cd backend; mvn test` | **97 例通过**（B1 后；Phase 10 为 76 例。含 controller 集成测试、安全过滤链、分页校验与错误结构） |
+| 前端单测 | `cd frontend; npm run test:unit` | **24 例通过**（渲染、路由守卫、助手会话、分页组合函数与分页条） |
 | AI 解析器 | 见附录 A | **3 例通过**（PDF 页码、DOCX 段落、PPTX 幻灯片 locator） |
 | 前端构建 | `cd frontend; npm run build` | `vue-tsc + vite build` 通过 |
 | 生产镜像 | `docker compose -f docker-compose.prod.yml build` | backend / web / ai-service 全部构建成功 |
@@ -234,6 +235,74 @@
 - 本轮 P0/P1 功能全部关闭，原有 MVP 闭环（登录/授权、资源生命周期、RAG 引用、图谱、备份恢复）回归通过，**验收结论维持通过**。
 - 边界：① HTTPS 仅提供配置样例，未用公网域名与证书实跑；② 无头 Chromium 不渲染 PDF 页面内容，但已用系统 Edge 确认真实浏览器可正常预览；③ 登录限速为单实例内存计数，扩容多实例需换共享存储；④ 备份任务注册为当前用户级，只在登录会话中运行，且依赖 Docker Desktop 已启动；⑤ 竞赛条目为目录数据，暂无附件资源；⑥ 审计日志按时间倒序分页，未做全文检索。
 - 演示账号（开发库）：`audit-teacher`（教师）、`audit-student`（学生）；`audit-temp` 已停用，用于账号管理验证；验证用临时管理员 `audit-admin` 在 E2E 期间临时启用，复验结束后再次停用，日常管理请使用原有管理员账号。
+
+## 10. Phase 11 B1 分页实施（2026-11-08）
+
+### 10.1 交付范围
+
+| 层 | 变更 |
+|---|---|
+| 契约 | `docs/Pagination-Contract.md` v0.2（D1–D6 已评审）；本批只实现 `GET /courses` 与 `GET /courses/{id}/resources` |
+| 后端 | `PageQuery`（原始参数判定、legacy/page 模式、400 校验）、`PageResponse`（items/total/page/size）、`InvalidPageParameterException`；`ApiExceptionHandler` 增加类型转换与 NumberFormat 的 400 映射 |
+| 后端 | `CourseService`、`ResourceService` 增加 count + limit/offset；legacy 路径不执行 count；排序补 `id` 兜底（`title ASC,id ASC`、`created_at DESC,id DESC`） |
+| 后端 | `CourseController`、`ResourceController` 使用原始字符串参数，legacy 调用写 DEBUG 日志（含 endpoint） |
+| 前端 | `usePagination`（AbortController + 请求序号丢弃过期响应）、`PaginationBar`（共 N 条、页码、上下页、disabled、390 适配） |
+| 前端 | `DirectoryPage` 课程目录、`CourseDetailPage` 课程资料接入分页；其余页面继续走 legacy 数组，待 B2 |
+| 不变 | DTO、数据库、鉴权规则均未改；无迁移 |
+
+### 10.2 契约实测（dev MySQL，教师账号）
+
+| 请求 | 结果 |
+|---|---|
+| `GET /api/v1/courses` | 200，数组 `[4]`（legacy） |
+| `GET /api/v1/courses?page=0&size=10` | 200，`page=0,size=10,total=1,items=[4]` |
+| `GET /api/v1/courses?size=5` | 200，`page=0,size=5,total=1`（D1：size 单独出现即 envelope） |
+| `GET /api/v1/courses?page=-1` | 400，`VALIDATION_FAILED`，`details.page` |
+| `GET /api/v1/courses?page=` | 400，`details.page`（空串非法） |
+| `GET /api/v1/courses/4/resources` | 200，数组 `[8,6,5,4]`（legacy） |
+| `GET .../resources?page=0&size=2` | 200，`total=4`，items `[8,6]` |
+| `GET .../resources?page=1&size=2` | 200，`total=4`，items `[5,4]` |
+| `GET .../resources?page=9&size=2` | 200，`total=4`，`items=[]`（空页） |
+| `GET .../resources?size=101` | 400，`details.size` |
+| `GET .../resources?page=abc` | 400，`details.page`（不落 500） |
+| `GET /api/v1/competitions/cmcm/items?year=abc` | 400，`details.year`（既有参数也纳入 400 映射） |
+
+双页校验：`page=0/1` 的 id 分别为 `[8,6]`、`[5,4]`，无交集，并集 4 = `min(total, 4)`；两页 `total` 均为 4。
+
+### 10.3 EXPLAIN 与索引结论（D6）
+
+对资源列表（教师视角，`course_id=4`，`LIMIT 20 OFFSET 0`）执行 `EXPLAIN`：
+
+| 表 | type | key | rows | Extra |
+|---|---|---|---|---|
+| `courses c` | const | PRIMARY | 1 | Using filesort |
+| `resources r` | ref | `idx_resources_course_status` | 5 | Using where |
+
+结论：`resources` 走 `(course_id,status)` 索引，扫描 5 行；filesort 发生在 1 行课程 + 5 行资源的规模上，不构成异常，**B1 不新增索引、不触发 B1.1**。数据量增长后按契约第 10 节复评。
+
+### 10.4 测试与构建
+
+| 层 | 命令 | 结果 |
+|---|---|---|
+| 后端 | `cd backend; mvn test` | **97 例通过 / 0 失败**（新增 21：PageQuery 8、Course 7、Resource 4、Catalog 1、Audit 1） |
+| 前端单测 | `cd frontend; npm run test:unit` | **24 例通过**（新增 8：usePagination 4、PaginationBar 4） |
+| 前端构建 | `cd frontend; npm run build` | `vue-tsc` + Vite 通过 |
+| E2E | `npm run test:e2e` | **14 passed / 0 failed / 0 skipped**（新增 3 条分页用例） |
+| 移动端 | 390px 打开课程目录与课程详情 | 文档级横向溢出 false；分页条显示“共 1 条”/“共 4 条”，上下页禁用状态正确 |
+
+分页截图：`pagination-courses-1440.png`、`pagination-courses-390.png`、`pagination-resources-1440.png`、`pagination-resources-390.png`。
+
+### 10.5 兼容与边界
+
+- legacy 数组保留；`page=0` 或 `size=10` 单独出现均进入 envelope，符合 D1。
+- legacy 路径不执行 count，仅记录 DEBUG 日志；B2 依据日志与调用方清单判定 D5 闸门。
+- 审计端点在 B2 前仍为静默截断（D2 决议为 B2 改 400）；其余四个列表仍走 legacy，待 B2。
+- B1 未改 DTO/数据库/鉴权；CI 契约层覆盖 HTTP 行为，真实 SQL 的 total 与双页稳定性由本地 MySQL 验证，CI 无法自动覆盖。
+
+### 10.6 提交
+
+- `2852eca feat: add offset pagination to course and resource lists`（后端、前端、测试与 E2E）。
+- 契约 v0.2：`13533b8 docs: adopt pagination decisions and migration gates`。
 
 ## 附录 A：复现命令
 
