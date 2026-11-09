@@ -375,6 +375,88 @@ await run('search-requires-login', null, async (page) => {
   return '匿名访问跳转登录'
 })
 
+await run('account-profile-update', 'student', async (page) => {
+  await page.goto(baseUrl + '/settings', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(900)
+  const nameInput = page.locator('.form input').first()
+  const original = await nameInput.inputValue()
+  if (!original) throw new Error('资料表单未加载显示名称')
+  const updated = original + '·E2E'
+  await nameInput.fill(updated)
+  await page.locator('.form').first().getByRole('button', { name: '保存资料' }).click()
+  await page.waitForTimeout(900)
+  const notice = await page.locator('.form-message.ok').first().innerText().catch(() => '')
+  if (!notice.includes('资料已更新')) throw new Error(`未提示保存成功：${notice}`)
+  const header = await page.locator('.app-header .workspace').innerText()
+  if (!header.includes(updated)) throw new Error(`头部未同步新显示名：${header}`)
+  await nameInput.fill(original)
+  await page.locator('.form').first().getByRole('button', { name: '保存资料' }).click()
+  await page.waitForTimeout(900)
+  const restored = await page.locator('.app-header .workspace').innerText()
+  if (!restored.includes(original)) throw new Error(`显示名未恢复：${restored}`)
+  return `${original} → ${updated} → 恢复`
+})
+
+await run('account-password-validation', 'student', async (page) => {
+  await page.goto(baseUrl + '/settings', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(800)
+  const form = page.locator('.form').nth(1)
+  const inputs = form.locator('input')
+  await inputs.nth(0).fill('AuditPass2026!')
+  await inputs.nth(1).fill('BrandNewPass2026!')
+  await inputs.nth(2).fill('BrandNewPass2027!')
+  await form.getByRole('button', { name: '更新密码' }).click()
+  await page.waitForTimeout(400)
+  const message = await form.locator('.form-message.error').innerText().catch(() => '')
+  if (!message.includes('不一致')) throw new Error(`未提示两次输入不一致：${message}`)
+  if (await page.locator('.form-message.ok').count()) throw new Error('校验失败却提示成功')
+  return message.trim()
+})
+
+await run('admin-course-authorization', 'admin', async (page) => {
+  await page.goto(baseUrl + '/admin/courses', { waitUntil: 'domcontentloaded' })
+  await page.waitForTimeout(1000)
+  const row = page.locator('.course-row').first()
+  if (!(await row.count())) throw new Error('课程授权列表为空')
+  const rowText = await row.innerText()
+  const ownerMatch = rowText.match(/负责人\s*([^（(]+)[（(]/)
+  const currentOwner = ownerMatch ? ownerMatch[1].trim() : ''
+  if (!currentOwner) throw new Error(`未能解析当前负责人：${rowText.replace(/\n/g, ' ')}`)
+
+  await row.click()
+  await page.waitForTimeout(700)
+  if (!(await page.locator('.member-list li').count())) throw new Error('成员列表为空')
+
+  const ownerSelect = page.locator('.owner-row select')
+  const target = await ownerSelect.evaluate((element, skip) => {
+    const option = [...element.options].find(
+      (candidate) => candidate.value && !candidate.textContent.includes(skip))
+    return option ? { value: option.value, text: option.textContent.trim() } : null
+  }, currentOwner)
+  if (!target) throw new Error('没有可切换的教师候选')
+
+  const saveOwner = page.locator('.owner-row button')
+  if (!(await saveOwner.isDisabled())) throw new Error('未选择教师时变更按钮应为禁用')
+
+  await ownerSelect.selectOption(target.value)
+  await saveOwner.click()
+  await page.waitForTimeout(1000)
+  const switched = await page.locator('.detail-panel .panel-head p').innerText()
+  if (switched.includes(currentOwner)) throw new Error(`负责人未切换：${switched}`)
+
+  const revert = await ownerSelect.evaluate((element, name) => {
+    const option = [...element.options].find((candidate) => candidate.textContent.includes(name))
+    return option ? option.value : ''
+  }, currentOwner)
+  if (!revert) throw new Error('未找到原负责人选项，请手动恢复')
+  await ownerSelect.selectOption(revert)
+  await saveOwner.click()
+  await page.waitForTimeout(1000)
+  const restored = await page.locator('.detail-panel .panel-head p').innerText()
+  if (!restored.includes(currentOwner)) throw new Error(`负责人未恢复：${restored}`)
+  return `${currentOwner} → ${target.text} → 恢复`
+})
+
 await run('login-throttle', null, async (page) => {
   await page.goto(baseUrl + '/login', { waitUntil: 'domcontentloaded' })
   const username = `e2e-${Date.now()}`

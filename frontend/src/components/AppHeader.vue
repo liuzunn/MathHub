@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 type Me = { id: number; username: string; displayName: string; roles: string[] }
@@ -13,6 +13,7 @@ const workspacePath = computed(() => role.value === 'teacher' ? '/teacher' : rol
 const workspaceLabel = computed(() => me.value ? me.value.displayName : '工作台')
 
 onMounted(async () => {
+  window.addEventListener('mathhub:profile-updated', applyProfileUpdate)
   try {
     const response = await fetch('/api/v1/me', { credentials: 'include' })
     if (response.ok) me.value = await response.json() as Me
@@ -20,6 +21,16 @@ onMounted(async () => {
     me.value = null
   }
 })
+
+onUnmounted(() => {
+  window.removeEventListener('mathhub:profile-updated', applyProfileUpdate)
+})
+
+/** Keeps the header name in sync right after the account page saves a new display name. */
+function applyProfileUpdate(event: Event) {
+  const displayName = (event as CustomEvent<string>).detail
+  if (me.value && displayName) me.value = { ...me.value, displayName }
+}
 
 function csrfToken() {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith('XSRF-TOKEN='))
@@ -56,6 +67,7 @@ async function logout() {
     <div class="actions">
       <span v-if="me" class="role-badge">{{ role === 'teacher' ? '教师' : role === 'admin' ? '管理员' : '学生' }}</span>
       <RouterLink class="workspace" :to="workspacePath">{{ workspaceLabel }}</RouterLink>
+      <RouterLink v-if="me" class="settings-link" to="/settings">账号设置</RouterLink>
       <button class="logout" type="button" :disabled="loggingOut" @click="logout">{{ loggingOut ? '退出中…' : '退出登录' }}</button>
     </div>
   </header>
@@ -73,6 +85,8 @@ async function logout() {
 .role-badge{padding:4px 9px;border-radius:999px;background:#f1efff;color:#5e56bb}
 .workspace{color:#3b3b53;text-decoration:none;font-weight:600}
 .workspace:hover{color:#6d64c8}
+.settings-link{color:#55566a;text-decoration:none}
+.settings-link:hover,.settings-link.router-link-active{color:#6d64c8}
 .logout{border:1px solid #e5e4ef;background:#fff;border-radius:8px;padding:6px 12px;color:#55566a;cursor:pointer}
 .logout:disabled{opacity:.6}
 @media(max-width:820px){.app-header{flex-wrap:wrap;gap:10px}.nav{order:3;width:100%;gap:12px}.actions{margin-left:auto}}

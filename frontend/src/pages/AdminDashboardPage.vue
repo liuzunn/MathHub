@@ -258,12 +258,15 @@ function actionLabel(action: string) {
     'user.status.disabled': '停用账号',
     'user.roles.updated': '调整角色',
     'user.password.reset': '重置密码',
+    'user.profile.updated': '更新个人资料',
+    'user.password.changed': '自助修改密码',
     'resource.uploaded': '上传资源',
     'resource.published': '发布资源',
     'resource.withdrawn': '撤回资源',
     'resource.retry': '重试解析',
     'course.member.added': '添加课程成员',
     'course.member.removed': '移除课程成员',
+    'course.owner.changed': '变更课程负责人',
     'graph.node.created': '新建知识节点',
     'graph.node.updated': '更新知识节点',
     'graph.node.deleted': '删除知识节点',
@@ -289,6 +292,7 @@ function targetLabel(type: string) {
           <p>管理账号状态与角色，按操作者和对象检索审计日志。所有危险操作都会记录操作者与追踪号。</p>
         </div>
         <div class="dash-hero-actions">
+          <RouterLink class="dash-ghost" to="/admin/courses">课程授权</RouterLink>
           <RouterLink class="dash-ghost" to="/courses">课程目录</RouterLink>
           <RouterLink class="dash-ghost" to="/graph">知识图谱</RouterLink>
         </div>
@@ -374,7 +378,8 @@ function targetLabel(type: string) {
             <datalist id="audit-actions">
               <option value="user.created" /><option value="user.status.disabled" /><option value="user.status.active" />
               <option value="user.roles.updated" /><option value="user.password.reset" /><option value="resource.published" />
-              <option value="resource.withdrawn" /><option value="course.member.added" /><option value="graph.edge.created" />
+              <option value="resource.withdrawn" /><option value="course.member.added" /><option value="course.owner.changed" />
+              <option value="user.profile.updated" /><option value="user.password.changed" /><option value="graph.edge.created" />
             </datalist>
             <label>对象类型
               <select v-model="auditTarget">

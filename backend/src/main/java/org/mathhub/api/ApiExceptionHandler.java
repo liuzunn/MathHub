@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.mathhub.auth.ActionRateLimitedException;
 import org.mathhub.auth.LoginRateLimitedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
@@ -75,6 +76,16 @@ public class ApiExceptionHandler {
                 .header("Retry-After", String.valueOf(retryAfter))
                 .body(new ApiErrorResponse("TOO_MANY_REQUESTS",
                         "登录尝试过于频繁，请在 " + retryAfter + " 秒后重试。",
+                        UUID.randomUUID().toString(), Map.of("retryAfterSeconds", retryAfter)));
+    }
+
+    @ExceptionHandler(ActionRateLimitedException.class)
+    public ResponseEntity<ApiErrorResponse> actionRateLimited(ActionRateLimitedException exception) {
+        long retryAfter = exception.getRetryAfterSeconds();
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(retryAfter))
+                .body(new ApiErrorResponse("TOO_MANY_REQUESTS",
+                        "操作过于频繁，请在 " + retryAfter + " 秒后重试。",
                         UUID.randomUUID().toString(), Map.of("retryAfterSeconds", retryAfter)));
     }
 
