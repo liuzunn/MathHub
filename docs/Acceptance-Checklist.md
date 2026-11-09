@@ -546,3 +546,12 @@ docker compose -f docker-compose.prod.yml restart backend ai-service
 # AI 解析器测试（用已构建镜像）
 docker run --rm -v "${PWD}\ai-service\tests:/service/tests:ro" mathhub-prod-ai-service python -m unittest discover -s tests
 ```
+
+
+## 14. 毕设范围简化与最终状态（2026-11-09）
+
+- 决定：**不执行 B5 公网 HTTPS/证书/Redis/Prometheus/部署窗口**；生产保持单机 HTTP 8081 作为部署冒烟，业务演示使用开发栈（5173 + 8080）。
+- 保留：Docker Compose + Nginx 反代、备份计划任务与恢复演练、日志轮转、健康检查、全部自动化测试。
+- 明确不做：域名/证书/HTTPS 公网入口、Redis 共享会话与限速、Prometheus/Grafana、多实例、停机窗口。
+- 最终验证（2026-11-09）：后端 151 例、前端 42 例、E2E 27 条通过；生产 8081 健康。
+- 将来若公网部署，按 [Deployment-Window-B5.md](Deployment-Window-B5.md) 恢复执行，不影响当前答辩。

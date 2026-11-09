@@ -1,6 +1,6 @@
 # MathHub B5 部署窗口操作清单
 
-> 版本 v0.2（2026-11-09）· 状态：**已评审，D1–D6 已定稿（见第 9 节）**
+> 版本 v0.3（2026-11-09）· 状态：**已按毕设范围简化，本文件转为可选未来工作，不再执行公网 HTTPS 部署窗口**
 > 适用范围：Phase 11 B5「部署硬化」——HTTPS 真实域名/证书、共享限速与会话（Redis，按决策）、监控告警。
 > 配套文档：[Deployment.md](Deployment.md)（部署与运维）、[examples/nginx-https.conf.example](examples/nginx-https.conf.example)（TLS 反代样例）、[Acceptance-Checklist.md](Acceptance-Checklist.md)（验收证据）。
 
@@ -462,3 +462,21 @@ docker exec mathhub-prod-mysql mysql -umathhub -pmathhub-dev-only mathhub -N -B 
 - [ ] Docker 登录自启已勾选；重新登录后备份任务 LastTaskResult=0。
 - [ ] A′ 播种完成并二次备份；生产 DEMO-2026 可登录、资源已发布、AI 会话有引用。
 - [ ] 生产 .env 尚未改 Secure/Cookie（窗口内步骤 2 才改）。
+
+
+## 14. 毕设简化决议（2026-11-09）
+
+> 结论：不执行 B5 公网 HTTPS/证书/部署窗口。答辩演示使用开发栈（前端 5173 + 后端 8080），生产 compose 保持单机 HTTP 8081 作为部署冒烟；HTTPS、Redis、Prometheus 全部标记为可选未来工作。
+
+| 项 | 毕设范围 |
+|---|---|
+| 单机 Docker Compose + Nginx 反代 | 保留，HTTP 8081 |
+| 备份/恢复 | 保留（计划任务 + 已做恢复演练） |
+| 日志轮转/健康检查 | 保留 |
+| 公网 HTTPS/域名/证书 | 不做（可选，见本文件前文） |
+| Redis 共享会话/限速 | 不做（单实例边界已写在验收清单 13.4） |
+| Prometheus/Grafana | 不做；health-watch.ps1 保留为可选工具，不注册计划任务 |
+| 生产业务数据 | 演示用开发库；8081 只做部署冒烟，不要求完整数据 |
+| 部署窗口 | 取消（无停机操作） |
+
+后续若要做公网部署，按本文件第 2–5 节恢复执行即可，不影响当前毕设演示。
