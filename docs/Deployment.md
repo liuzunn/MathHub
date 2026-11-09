@@ -592,6 +592,7 @@ curl http://127.0.0.1:11434/api/tags
 | scripts/prune-backups.ps1 | 预演/执行过期备份清理 |
 | scripts/register-backup-task.ps1 | 注册或注销每日备份计划任务 |
 | scripts/load-test.mjs | 零依赖并发压测，输出 p50/p95/p99 |
+| scripts/health-watch.ps1 | 最低监控探针：健康、磁盘、容器、证书，可选 Webhook 告警 |
 | docs/examples/nginx-https.conf.example | 宿主机 HTTPS 反向代理示例 |
 | docs/Deployment-Window-B5.md | B5 部署窗口操作清单（决策门、停机步骤、回滚与验收表） |
 | .env.example | 环境变量示例（复制为 .env 后修改） |

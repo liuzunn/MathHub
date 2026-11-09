@@ -76,12 +76,17 @@
 
 ### 4.3 最低监控（D4 选 ①，推荐默认）
 
-不新增依赖，用现成能力组合：
+不新增依赖，用现成能力组合，已实现为 `scripts/health-watch.ps1`（实测见第 12.2 节）：
 
-- 健康探针：外部定时 `curl -f http://127.0.0.1:8081/api/v1/health`，失败 3 次告警；
-- 磁盘：`Get-PSDrive D` 阈值 15%；
-- 容器：`docker ps --filter health=unhealthy` 非空告警；
-- 证书：`openssl s_client -connect <域名>:443 -servername <域名>` 解析 `notAfter`，剩余 < 14 天告警；
+```powershell
+# 每 5–10 分钟由计划任务运行；失败退出码 1，并可选 Webhook 告警
+.\scripts\health-watch.ps1 -DiskDrive D -Domain <域名> -WebhookUrl <告警地址> -LogPath D:\MathHubBackups\health-watch.log
+```
+
+- 健康：`GET /api/v1/health` 200 且 `status=ok`；
+- 磁盘：剩余比例低于阈值（默认 15%）告警；
+- 容器：前缀匹配的容器出现 exited / unhealthy 告警；
+- 证书：指定 `-Domain` 后检查剩余天数（默认 < 14 天告警）；
 - 日志：沿用 json-file 轮转，错误检索用 `docker compose logs --since 24h backend | Select-String ERROR`。
 
 ### 4.4 备份与恢复演练（窗口前必做）
@@ -241,3 +246,61 @@ D6 入口拓扑：         宿主机 Nginx 终止 TLS → 127.0.0.1:8081；WEB_B
 - **HSTS** 示例改为不带 `includeSubDomains`，避免影响同域其它服务；确认全部子域 HTTPS 后再加。
 - 其余步骤（XFF 覆盖、Secure Cookie、回滚顺序、冒烟、验收表、观察期）评审通过。
 - 窗口前仍需完成：恢复演练一次、最低监控脚本（探针/磁盘/容器/证书）、Docker 自启与备份任务复验、域名/证书验证方式确认。
+
+## 12. 窗口前准备记录（2026-11-09）
+
+### 12.1 恢复演练（已完成）
+
+在**隔离环境**执行，未触碰生产容器与卷：临时 MySQL 容器 `mathhub-restore-test-mysql` + 独立卷 `mathhub-restore-test_uploads` / `_ai-data`，演练后已全部删除。
+
+| 数据集 | 来源 | 恢复后行数（users/courses/members/resources/chunks/sessions/audit/competition_items） | 结论 |
+|---|---|---|---|
+| 生产备份 | `D://MathHubBackups//20261109-165818`（`restore.ps1 -Project mathhub-restore-test -Force`） | 1 / 1 / 0 / 0 / 0 / 0 / 0 / 22，flyway 5 | 与生产基线逐项一致；卷恢复成功（uploads 为空属预期，chroma 192 KB） |
+| 开发数据（补充） | 开发库 `mysqldump --single-transaction`（42 KB，17 条 INSERT） | 11 / 1 / 4 / 5 / 9 / 3 / 43 / 22 | 含资源分块与会话的较大数据集导入成功，外键与唯一约束未报错 |
+
+演练同时确认：`restore.ps1` 的 `-Project` 参数能正确指向隔离项目；manifest 字节校验通过；生产库在演练前后行数不变（1 / 0 / 22）。
+
+> **发现（需决策）**：生产库目前几乎为空（1 个账号、1 门课程、0 份资源），演示数据只在开发库。若窗口后要从 `https://<域名>` 演示完整业务，需要先决定是否把开发库数据导入生产（导入前先做一次生产备份），否则 HTTPS 验收只能看到空平台。
+
+### 12.2 最低监控探针（已完成）
+
+新增 `scripts/health-watch.ps1`（UTF-8 BOM，PS 5.1 兼容），四项检查 + 可选 Webhook：
+
+| 检查 | 判定 | 实测 |
+|---|---|---|
+| health | `GET /api/v1/health` 200 且 `status=ok` | 通过 |
+| disk | 指定盘剩余 ≥ 阈值（默认 15%） | D 盘 57.9%，通过 |
+| containers | 前缀匹配的容器无 exited/unhealthy | 4 个容器，通过 |
+| certificate | 指定域名 443 证书剩余 ≥ 14 天（`-Domain` 留空则跳过） | 待域名确定后启用 |
+
+告警链路已实测：`-ForceFail` 注入失败 → 退出码 1 → Webhook 收到 JSON（`msgtype=text`），中文内容正常；日志按行追加到 `D://MathHubBackups//health-watch.log`。过程中修复了 PS 5.1 字符串 body 按 ASCII 编码导致中文变 `?` 的问题（改为显式 UTF-8 字节）。
+
+### 12.3 备份任务重试（已完成）
+
+- `scripts/register-backup-task.ps1` 增加 `-RestartCount 3 -RestartInterval 5 分钟`，并保留 `StartWhenAvailable`、电池策略与 2 小时上限。
+- 已按 `-CurrentUser` 重新注册「MathHub Daily Backup」：`RestartCount=3`、`RestartInterval=PT5M`。
+- 手动触发一次：`LastTaskResult=0`，生成新备份 `D://MathHubBackups//20261109-181944`。
+
+### 12.4 TLS 与 XFF 预演（已完成，隔离环境）
+
+用 `mathhub-prod-web` 镜像起临时 Nginx（8089/8443）+ 7 天自签证书，配置与 `examples/nginx-https.conf.example` 同构，验证后已删除容器与临时目录：
+
+| 验证项 | 结果 |
+|---|---|
+| `nginx -t` | 语法与配置检查通过 |
+| HTTP → HTTPS | `301`，`Location: https://127.0.0.1/` |
+| HSTS | `Strict-Transport-Security: max-age=31536000`（无 `includeSubDomains`） |
+| 安全头 | `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN` |
+| TLS 版本 | `TLSv1.3`，`TLS_AES_256_GCM_SHA384` |
+| XFF 覆盖 | 客户端伪造 `X-Forwarded-For: 1.2.3.4`，上游只收到 `172.17.0.1`（代理自身地址），伪造值被丢弃 |
+
+`WEB_BIND=127.0.0.1` 与 `SESSION_COOKIE_SECURE=true` 属窗口内配置项，将在第 5.2 节步骤 2 应用并当场验证，不在预演中改动生产 `.env`。
+
+### 12.5 仍未完成（依赖外部输入或人工操作）
+
+| 项 | 依赖 | 说明 |
+|---|---|---|
+| D1 域名解析、D2 验证方式 | 域名与 DNS/校园网策略 | 决定 HTTP-01 / DNS-01 / 学校 CA，以及证书检查的 `-Domain` 参数 |
+| Docker 登录自启 | 人工在 Docker Desktop 勾选 | Settings → General → “Start Docker Desktop when you sign in”；并保留计划任务重试作为兜底 |
+| 窗口日期与值班人 | 项目负责人 | 建议工作日晚 22:00–23:00，预留 60 分钟 |
+| 生产演示数据 | 决策 | 见 12.1 的“发现”，需确认是否在窗口前导入并再次备份 |
