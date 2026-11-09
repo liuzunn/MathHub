@@ -391,6 +391,8 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend ai-service
 - 反向代理需放宽读取超时（示例 300 s），否则 AI 回答较慢时会 504。
 - 从 HTTP 切到 HTTPS 后，旧会话 Cookie 会失效，用户需重新登录。
 
+> 需要完整窗口化执行步骤（决策项、停机顺序、逐步回滚、冒烟与验收表）时，按 [Deployment-Window-B5.md](Deployment-Window-B5.md) 执行；本节只给配置要点。
+
 ## 10. 常见问题（FAQ）
 
 ### 10.1 浏览器打不开 http://localhost:8081
@@ -591,5 +593,6 @@ curl http://127.0.0.1:11434/api/tags
 | scripts/register-backup-task.ps1 | 注册或注销每日备份计划任务 |
 | scripts/load-test.mjs | 零依赖并发压测，输出 p50/p95/p99 |
 | docs/examples/nginx-https.conf.example | 宿主机 HTTPS 反向代理示例 |
+| docs/Deployment-Window-B5.md | B5 部署窗口操作清单（决策门、停机步骤、回滚与验收表） |
 | .env.example | 环境变量示例（复制为 .env 后修改） |
 | docs/MathHub-实施文档.md | 产品与技术实施文档（第 9/10 节为本手册依据） |

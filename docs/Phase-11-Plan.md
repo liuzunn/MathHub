@@ -110,10 +110,11 @@
 
 ## 6. B5：部署窗口（需外部条件）
 
-- HTTPS：用真实域名/证书跑通 80→443、HSTS、secure cookie；把 docs/examples/nginx-https.conf.example 变成可执行 runbook。
-- 登录限速共享存储：引入 Redis（compose 新服务 + Spring Data Redis），替换内存 LoginRateLimiter；需评审依赖与失败降级（Redis 不可用时回退内存）。
-- 监控：健康检查 + 磁盘/容器状态告警（轻量脚本或 Uptime Kuma），日志保留/轮转演练。
-- 备份：已注册每日任务；补一次恢复演练记录。
+- **窗口清单已起草**：[Deployment-Window-B5.md](Deployment-Window-B5.md)（v0.1，待评审），含 6 项决策门、窗口前实现、停机步骤、逐步回滚、验收表与风险登记。
+- HTTPS：用真实域名/证书跑通 80→443、HSTS、secure cookie；样例配置见 docs/examples/nginx-https.conf.example，执行细节见窗口清单第 5 节。
+- 登录限速与会话共享存储：是否引入 Redis 由 D3 决定；引入则先做 B5.1 代码（RateLimiter 接口 + Redis 实现 + 降级），再进窗口。
+- 监控：D4 决定「最低（探针/磁盘/容器/证书）」或「Prometheus + Grafana」；两份方案的操作与告警项都在窗口清单 4.2/4.3。
+- 备份：每日任务已注册；窗口前必须完成一次恢复演练并留记录。
 
 ## 7. P2 增强清单（不排期）
 
@@ -132,4 +133,5 @@ SSE 流式回答、扫描版 PDF OCR、MySQL 全文检索、知识图谱自由�
 2. B2 已完成（a165bf0）：会话/用户/竞赛条目分页、审计 400、调用方迁移、legacy 指标；107 后端 / 26 前端 / 18 E2E；验收记录见第 11 节。
 3. B3 已完成（f4d3bd5）：搜索、最新资料、目录筛选、100 条 bound 修复；后端 116 / 前端 31 / E2E 22。
 4. B4 已完成：账号设置（资料 + 改密）与课程授权台；后端 151 / 前端 42，E2E 27 条待复跑。
-5. 下一步 B5（HTTPS 实跑、Redis 共享限速与会话、监控告警）；legacy 分支仍待 D5 闸门。
+5. B5 已进入准备：窗口操作清单 v0.1 已提交，待确认 D1–D6（域名/证书、是否引入 Redis、监控范围、入口拓扑）后执行窗口。
+6. legacy 分支仍待 D5 闸门（生产一个发布周期 + 指标归零）。
