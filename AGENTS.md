@@ -2,7 +2,7 @@
 
 ## Product and architecture
 - Follow `docs/MathHub-实施文档.md` and the existing database schema as the source of truth.
-- Deliver one documented phase at a time. Current phase: Phase 11 B3 completed (global search, latest resources, directory filters, bounded-list fixes); legacy branch removal awaits the D5 gate. Next: B4 account/profile and course authorization UX. Preserve the Spring authorization boundary around internal AI calls.
+- Deliver one documented phase at a time. Current phase: Phase 11 B4 completed (self-service profile/password, admin course authorization console); legacy branch removal awaits the D5 gate. Next: B5 HTTPS run-through, shared rate-limit/session store, monitoring. Preserve the Spring authorization boundary around internal AI calls.
 - Keep the frontend on Vue 3 + TypeScript unless an environment constraint requires otherwise. Business APIs will use Spring Boot + MySQL; keep service boundaries explicit.
 - Do not add a technology or dependency without a concrete need. Prefer small, maintained open-source components and review their license and fit before reuse.
 

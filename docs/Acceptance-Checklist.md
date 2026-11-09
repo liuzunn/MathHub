@@ -450,6 +450,64 @@
 - `f4d3bd5 feat: add global search latest resources and directory filters`（后端搜索/过滤、前端搜索页/首页/目录/分页、测试与 E2E）。
 - 本验收记录与截图单独提交。
 
+## 13. Phase 11 B4 账号设置与课程授权（2026-11-09）
+
+### 13.1 交付范围
+
+| 能力 | 实现 |
+|---|---|
+| 个人资料 | `GET /api/v1/me/profile` 返回用户名、显示名、邮箱、角色、加入时间；`PATCH /api/v1/me/profile` 更新显示名与邮箱 |
+| 会话内同步 | 资料保存后重建 SecurityContext 中的 principal 并写回会话，`GET /api/v1/me` 立即返回新显示名，无需重新登录 |
+| 邮箱唯一性 | 大小写不敏感查重，冲突返回 409；空字符串归一为 `NULL`（不占用唯一索引） |
+| 自助改密 | `POST /api/v1/me/password`：校验当前密码、新密码至少 12 位、不得与当前密码相同；成功写 `user.password.changed` 审计并轮换 session id |
+| 失败限速 | 复用 `LoginRateLimiter`，键为 `password|<userId>|<ip>`；5 次失败后第 6 次返回 429 + `Retry-After`，与登录限速互不影响 |
+| 管理员课程授权 | `GET /api/v1/admin/courses` 分页列出全部课程（负责人、成员数、状态，支持 `q`/`status`）；`PATCH /{id}/owner` 变更负责人 |
+| 成员管理 | 复用既有 `/courses/{id}/members`（`canManageCourse` 已对管理员放开），页面提供列出/添加/移除 |
+| 审计 | 新增 `user.profile.updated`、`user.password.changed`、`course.owner.changed`，管理台标签与筛选候选同步 |
+| 前端 | `/settings` 账号设置页（资料 + 改密，含显示密码与客户端校验）；`/admin/courses` 课程授权页（分页、筛选、成员面板、负责人交接）；头部新增「账号设置」入口 |
+
+### 13.2 契约实测（dev MySQL）
+
+| 场景 | 结果 |
+|---|---|
+| `GET /me/profile` | 200，返回 `username/displayName/email/roles/createdAt` |
+| `PATCH /me/profile` 正常 | 200；随后 `GET /me` 立即返回新显示名（会话 principal 已刷新） |
+| `displayName` 全空白 | 400 `VALIDATION_FAILED`，`details.displayName=不能为空` |
+| 邮箱与其他账号重复（大小写不同） | 409「该邮箱已被其他账号使用。」 |
+| 邮箱置空 | 200，落库为 `NULL`，不触发唯一约束 |
+| 改密：当前密码错误 | 400「当前密码不正确。」 |
+| 改密：新密码 11 位 | 400「新密码至少需要 12 个字符。」 |
+| 改密：成功 | 204；旧密码随即失效，新密码可登录；session id 轮换（HTTP 客户端需跟随 `Set-Cookie`，浏览器自动完成） |
+| 改密限速 | 连续 5 次错误后第 6 次 429，`Retry-After: 298`，响应体 `TOO_MANY_REQUESTS` |
+| `GET /admin/courses`（管理员） | 200 数组；分页 `page/size` 与 `q`、`status` 生效 |
+| `GET /admin/courses`（教师 / 匿名） | 403 `ACCESS_DENIED` / 401 |
+| `PATCH /admin/courses/4/owner` | 200，返回新负责人；重复同一负责人 409；学生账号 400；测试后已还原为原负责人 |
+
+> 说明：改密成功会轮换 session id，用 curl 复现时每个请求都要带 `-c` 接收新 Cookie，否则后续请求会 401；浏览器端透明。
+
+### 13.3 测试与构建
+
+| 层 | 命令 | 结果 |
+|---|---|---|
+| 后端单测 | `cd backend; mvn test` | **151 例通过 / 0 失败**（B4 新增 31：ProfileService 7、ProfileController 10、AdminCourseService 6、AdminCourseController 8） |
+| 前端单测 | `cd frontend; npm run test:unit` | **42 例通过**（新增 AccountSettingsPage 6、AdminCoursesPage 5） |
+| 前端构建 | `cd frontend; npm run build` | 通过（入口 200.83 KB；`AccountSettingsPage` 6.88 KB、`AdminCoursesPage` 9.64 KB 独立 chunk） |
+| E2E | `cd frontend; npm run test:e2e` | ⏳ 用例已扩到 **27 条**（新增 `account-profile-update`、`account-password-validation`、`admin-course-authorization`），待 Docker 恢复后复跑 |
+
+### 13.4 边界
+
+- 会话为 Tomcat 内存会话（无 spring-session），因此改密只能轮换当前会话 id，**不能**踢掉其他设备；多实例部署需先引入共享会话存储。
+- 改密限速与登录限速同为单实例内存计数，扩容时需换共享存储。
+- 邮箱不发送验证邮件，仅做格式与唯一性校验；展示名、邮箱修改不触发通知。
+- 负责人只能是 `teacher` 或 `admin` 且状态为 `active`；接口不允许把负责人设为学生，也不做“负责人必须同时是成员”的自动补成员。
+- 课程授权页复用课程成员接口，未新增批量授权/批量导入；成员候选来自 `/api/v1/users?role=`（数组端点，按契约 D4 不纳入分页）。
+
+### 13.5 提交
+
+- 后端：`ProfileService/ProfileController/ProfileView`、`AdminCourseService/AdminCourseController`、`ActionRateLimitedException` 与异常映射。
+- 前端：`AccountSettingsPage.vue`、`AdminCoursesPage.vue`、路由与头部入口、审计标签。
+- 测试：`ProfileServiceTest`、`ProfileControllerTest`、`AdminCourseServiceTest`、`AdminCourseControllerTest`、两个 Vitest 页面测试、3 条 E2E。
+
 ## 附录 A：复现命令
 
 ```powershell
