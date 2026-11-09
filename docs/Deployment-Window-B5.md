@@ -1,6 +1,6 @@
 # MathHub B5 部署窗口操作清单
 
-> 版本 v0.1（2026-11-09）· 状态：待评审
+> 版本 v0.2（2026-11-09）· 状态：**已评审，D1–D6 已定稿（见第 9 节）**
 > 适用范围：Phase 11 B5「部署硬化」——HTTPS 真实域名/证书、共享限速与会话（Redis，按决策）、监控告警。
 > 配套文档：[Deployment.md](Deployment.md)（部署与运维）、[examples/nginx-https.conf.example](examples/nginx-https.conf.example)（TLS 反代样例）、[Acceptance-Checklist.md](Acceptance-Checklist.md)（验收证据）。
 
@@ -94,6 +94,8 @@
 
 > 恢复演练必须在窗口前完成一次；窗口内不做首次恢复尝试。
 
+> **备份任务前置条件（评审补充）**：Windows 计划任务依赖 Docker Desktop 运行，Docker 未启动时 `LastTaskResult=1`（2026-11-08/09 已出现两次）。窗口前必须：① 开启 Docker Desktop 登录自启；② 手动 `Start-ScheduledTask "MathHub Daily Backup"` 并确认 `LastTaskResult=0`（2026-11-09 16:58 已复验）；③ 给任务增加失败重试（3 次 / 10 分钟）或开机自启检查。
+
 ---
 
 ## 5. 窗口执行清单
@@ -115,12 +117,16 @@
 | 2 | 改 `.env` | `WEB_BIND=127.0.0.1`、`SESSION_COOKIE_SECURE=true`、`AUTH_TRUST_FORWARDED_FOR=true` | 三项生效 | 还原 `.env.bak` |
 | 3 | 重建后端与前端 | `docker compose -f docker-compose.prod.yml up -d --build backend web` | 两容器 healthy/running | 用旧镜像 `up -d`（tag 已在 T-1 记录） |
 | 4 | 内网直连自检 | `curl -s http://127.0.0.1:8081/api/v1/health` | 200 | 看 `logs backend`，必要时回滚步骤 2/3 |
-| 5 | 安装/更新宿主机 Nginx 配置 | 以 `docs/examples/nginx-https.conf.example` 为模板替换域名与证书路径 | `nginx -t` 通过 | `nginx -t` 失败则不 reload |
-| 6 | 申请/安装证书 | `certbot certonly --nginx -d <域名>`（或放置学校 CA 证书） | 证书文件存在且未过期 | 保留旧配置，回滚第 5 步 |
-| 7 | reload Nginx | `nginx -s reload` | `curl -I http://<域名>` 返回 301 到 https | 回滚第 5/6 步 |
+| 5 | 先申请证书（此时不要安装引用证书的 TLS 配置） | `certbot certonly --standalone -d <域名>`（先停宿主机 Nginx 释放 80；或用仅 80 的临时 vhost + `--webroot`）；学校 CA 则直接放置证书 | 证书文件存在且未过期 | 保留旧配置；清理失败证书后重试 |
+| 6 | 安装/更新宿主机 Nginx TLS 配置 | 以 `docs/examples/nginx-https.conf.example` 为模板替换域名与证书路径 | `nginx -t` 通过 | `nginx -t` 失败则删除新配置，保持旧入口 |
+| 7 | reload Nginx | `nginx -s reload` | `curl.exe -I http://<域名>` 返回 301 到 https | 回滚第 5/6 步 |
 | 8 | 若 D3 选 ②：启动 Redis 并切换会话/限速 | `docker compose -f docker-compose.prod.yml up -d redis` + 重建 backend | redis healthy；登录后重启 backend 仍在线 | 停 redis、`spring.session.store-type` 回退、重建 backend |
 | 9 | 全链路冒烟 | 见 5.3 | 全部通过 | 按项回滚 |
 | 10 | 恢复观察 | 保持窗口内 15 分钟盯日志 | 无 5xx 突增 | 触发全量回滚 |
+
+> **证书顺序硬约束（评审补充）**：不要把引用 `fullchain.pem` 的 TLS 配置先装上再申请证书；`nginx -t` 会因证书文件不存在而失败，`certbot --nginx` 也无法在无效配置上工作。先 `--standalone`/`--webroot` 拿到证书，再安装 TLS 配置并 reload。
+>
+> **续期**：`certbot renew` 之后执行 `nginx -s reload`（certbot timer 的 deploy hook），并保留到期 14 天告警。
 
 ### 5.3 窗口内冒烟（逐条执行并记录）
 
@@ -208,14 +214,15 @@ cd frontend; $env:MATHHUB_WEB_URL="https://<域名>"; npm run test:e2e
 ## 9. 决策记录（窗口前填写）
 
 ```
-D1 域名：            ______________________
-D2 证书来源/续期：    ______________________
-D3 Redis：            □ 不引入   □ 引入（负责人：______，实现轮次：B5.1）
-D4 监控：             □ 最低     □ Prometheus + Grafana
-D5 窗口时间/停机：    ______________________
-D6 入口拓扑：         ______________________
-备份位置/校验人：      ______________________
-回滚负责人：          ______________________
+D1 域名：            校园网子域（窗口前确认可解析；不可解析则内部 DNS + 学校 CA）
+D2 证书来源/续期：    Let's Encrypt + certbot timer；80 可达用 HTTP-01，否则 DNS-01；两者不可行改用学校 CA
+D3 Redis：            ☑ 不引入（单实例；多实例/踢下线需求触发 B5.1）
+D4 监控：             ☑ 最低（探针 + 磁盘 + 容器 + 证书到期）；Prometheus/Grafana 作为加分项
+D5 窗口时间/停机：    低峰时段，预留 60 分钟；具体日期由项目负责人确认（建议工作日晚 22:00–23:00，实际停机 ≤10 分钟）
+D6 入口拓扑：         宿主机 Nginx 终止 TLS → 127.0.0.1:8081；WEB_BIND=127.0.0.1；XFF 用 $remote_addr 覆盖后
+                      才启用 AUTH_TRUST_FORWARDED_FOR=true；HSTS 先不带 includeSubDomains
+备份位置/校验人：     D:\MathHubBackups；窗口前恢复演练 + 计划任务 LastTaskResult=0
+回滚负责人：          项目负责人（Lead）
 ```
 
 ---
@@ -226,3 +233,11 @@ D6 入口拓扑：         ______________________
 - 生产入口样例与 XFF 覆盖写法：见 [examples/nginx-https.conf.example](examples/nginx-https.conf.example)。
 - 验收证据与已知边界：见 [Acceptance-Checklist.md](Acceptance-Checklist.md) 第 9–13 节。
 - 分页 legacy 分支移除闸门（D5）：见 [Pagination-Contract.md](Pagination-Contract.md) 第 13 节。
+
+## 11. 评审结论（2026-11-09）
+
+- **D1–D6 已定稿**，见第 9 节；D3 选“不引入 Redis”，因此本轮不进入 B5.1 代码实现，保持单实例边界（验收清单 13.4）。
+- **两处窗口前必须修复的问题**已写入文档：证书申请必须先于 TLS 配置安装（否则 `nginx -t` 失败）；备份计划任务依赖 Docker，需开启自启 + 失败重试并复验 `LastTaskResult=0`。
+- **HSTS** 示例改为不带 `includeSubDomains`，避免影响同域其它服务；确认全部子域 HTTPS 后再加。
+- 其余步骤（XFF 覆盖、Secure Cookie、回滚顺序、冒烟、验收表、观察期）评审通过。
+- 窗口前仍需完成：恢复演练一次、最低监控脚本（探针/磁盘/容器/证书）、Docker 自启与备份任务复验、域名/证书验证方式确认。

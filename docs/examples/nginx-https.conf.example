@@ -2,7 +2,9 @@
 #
 # 适用场景：单机部署，docker-compose.prod.yml 只把 web 发布到 127.0.0.1:8081，
 # 由宿主机 Nginx 终止 TLS 并转发。证书可用 certbot 申请：
-#   sudo certbot certonly --nginx -d mathhub.example.edu.cn
+#   先申请证书再安装本配置（示例）：
+#   sudo certbot certonly --standalone -d mathhub.example.edu.cn   # 先释放 80 端口
+#   若 80 被占用：可先部署仅 80 的临时 vhost，改用 --webroot；不要在证书不存在时加载本文件的 443 段
 #
 # 使用前请替换：
 #   - mathhub.example.edu.cn  -> 你的域名
@@ -37,7 +39,8 @@ server {
     ssl_session_cache shared:MathHubTLS:10m;
     ssl_session_timeout 1d;
 
-    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    # 确认所有子域都强制 HTTPS 后再加 includeSubDomains
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options SAMEORIGIN always;
     add_header Referrer-Policy strict-origin-when-cross-origin always;
