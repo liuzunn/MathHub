@@ -32,6 +32,8 @@
 | `admin-audit-1440.png` | 管理员审计日志 | 1440 |
 | `admin-audit-tab-1440.png` | 管理员审计日志（切换标签后） | 1440 |
 | `student-dashboard-1440.png` | 学生工作台 | 1440 |
+| `account-settings-1440/390.png` | 账号设置（资料 + 改密） | 1440 / 390 |
+| `admin-courses-1440/390.png` | 管理员课程授权（列表、成员、负责人） | 1440 / 390 |
 | `knowledge-graph-1440.png` | 知识图谱 | 1440 |
 
 > 2026-11-07 复核补充：`assistant-render-1440.png` 与 `admin-audit-tab-1440.png` 由 Playwright（系统 Edge channel）拍摄。

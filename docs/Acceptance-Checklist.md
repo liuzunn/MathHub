@@ -492,7 +492,7 @@
 | 后端单测 | `cd backend; mvn test` | **151 例通过 / 0 失败**（B4 新增 31：ProfileService 7、ProfileController 10、AdminCourseService 6、AdminCourseController 8） |
 | 前端单测 | `cd frontend; npm run test:unit` | **42 例通过**（新增 AccountSettingsPage 6、AdminCoursesPage 5） |
 | 前端构建 | `cd frontend; npm run build` | 通过（入口 200.83 KB；`AccountSettingsPage` 6.88 KB、`AdminCoursesPage` 9.64 KB 独立 chunk） |
-| E2E | `cd frontend; npm run test:e2e` | ⏳ 用例已扩到 **27 条**（新增 `account-profile-update`、`account-password-validation`、`admin-course-authorization`），待 Docker 恢复后复跑 |
+| E2E | `cd frontend; npm run test:e2e` | **27 passed / 0 failed / 0 skipped**（新增 `account-profile-update`、`account-password-validation`、`admin-course-authorization`） |
 
 ### 13.4 边界
 
@@ -502,7 +502,24 @@
 - 负责人只能是 `teacher` 或 `admin` 且状态为 `active`；接口不允许把负责人设为学生，也不做“负责人必须同时是成员”的自动补成员。
 - 课程授权页复用课程成员接口，未新增批量授权/批量导入；成员候选来自 `/api/v1/users?role=`（数组端点，按契约 D4 不纳入分页）。
 
-### 13.5 提交
+### 13.5 独立复核与生产验证（2026-11-09，Lead）
+
+Docker Desktop 恢复后完成原计划待办：
+
+- **本地复跑**：`mvn test` **151 例通过 / 0 失败**、`npm run test:unit` **42 例通过**、`npm run build` 通过、E2E **27 passed / 0 failed / 0 skipped**。
+- **资料**：PATCH 后 `GET /me` 立即返回新显示名；空白显示名 400；邮箱与他人重复（含大小写变体）409；邮箱置空返回 `null`。
+- **改密**：错误当前密码/11 位新密码/与当前相同均 400；成功后 session id 轮换（旧 Cookie 401、新 Cookie 200），旧密码登录 401、新密码 200；连续 5 次错误后第 6 次 429。
+- **课程授权**：`/admin/courses` 管理员 200（legacy 数组与 `page/size` envelope 均正常）、教师 403、匿名 401；负责人切换 `dashboard-teacher → audit-teacher → dashboard-teacher` 并还原，重复负责人 409、学生 400；成员添加/移除 200。
+- **生产栈**：已重建（`assets/index-CdUtC_9k.js` 与本地一致），`8081` 的 `/me/profile`、`/admin/courses` 返回 200，匿名 `/admin/courses` 401，4 容器 healthy。
+- **截图**：新增 `account-settings-1440/390.png`、`admin-courses-1440/390.png`，已收录到截图索引。
+
+已知边界补充：
+
+- 课程授权页的负责人候选来自 `/users?role=teacher`，界面只显示教师；后端允许管理员担任负责人，但界面暂不可选（`/users` 的 role 过滤仅支持 student/teacher）。
+- E2E 的资料/负责人用例会在成功后恢复演示数据；若断言中途失败，可能残留被修改的显示名或负责人，重跑前需人工核对。
+
+
+### 13.6 提交
 
 - 后端：`ProfileService/ProfileController/ProfileView`、`AdminCourseService/AdminCourseController`、`ActionRateLimitedException` 与异常映射。
 - 前端：`AccountSettingsPage.vue`、`AdminCoursesPage.vue`、路由与头部入口、审计标签。
@@ -518,7 +535,6 @@ cd backend; mvn test
 cd frontend; npm run build
 
 # 生产栈
-docker compose -f docker-compose.prod.yml up -d --build
 curl http://localhost:8081/api/v1/health
 curl -I http://localhost:8081/
 
