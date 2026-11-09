@@ -320,3 +320,145 @@ D6 入口拓扑：         宿主机 Nginx 终止 TLS → 127.0.0.1:8081；WEB_B
   4. 加入 demo-student，学生提问一次生成会话与引用；
   5. 管理员抽查课程/资源/会话/审计，再备份一次；
   6. 记录演示账号与资源清单（密码只放密码管理器）。
+
+
+## 13. 窗口前剩余项执行细则（2026-11-09）
+
+> 本节在宿主机 PowerShell 执行；尖括号为占位符。每完成一项，把命令、输出与截图记入第 6/9 节。
+
+### 13.1 D1/D2：域名、解析与 80/443 可达性
+
+需要在 11-10 前拿到实际域名与其 DNS 控制权，然后按下面顺序判定验证方式：
+
+~~~powershell
+$domain = "mathhub.<学校域名>"
+
+# 1) 公网解析：必须返回本机公网 IP；校园内网 DNS 结果不算公网可达
+Resolve-DnsName $domain -Type A -Server 223.5.5.5
+Resolve-DnsName $domain -Type AAAA -Server 223.5.5.5
+
+# 2) 本机公网出口 IP（与 DNS 记录对照）
+curl.exe -s https://ifconfig.me/ip
+
+# 3) 80/443 是否可从公网到达（本机测试只能证明本机路由，需再用手机 4G 复测）
+Test-NetConnection $domain -Port 80
+Test-NetConnection $domain -Port 443
+~~~
+
+判定：
+
+| 结果 | D2 方式 | 后续动作 |
+|---|---|---|
+| 80 可从公网到达 | HTTP-01 | 停宿主机 Nginx 释放 80 → certbot certonly --standalone -d <域名> → 再装 TLS 配置；或仅 80 临时 vhost + --webroot |
+| 80 不可达但 DNS 可改 TXT | DNS-01 | certbot 的 DNS 插件/手动 hook；在 DNS 控制台添加 _acme-challenge TXT；无需公网 80 |
+| 无公网解析/无 DNS 控制 | 学校 CA | 安装内部 CA 证书；验收记录标注“内网证书，客户端需信任根证书”，HSTS 仍可开但仅对该域名 |
+
+> 不要把引用证书的 TLS 配置先装上再申请证书，nginx -t 会因证书不存在而失败（已写入第 5.2 节硬约束）。
+
+### 13.2 D4：Webhook 告警与 5 分钟探针
+
+先创建告警接收端（企业微信/钉钉机器人或自建 HTTP），拿到 URL 后：
+
+~~~powershell
+$url = "<webhook-url>"
+$payload = @{ msgtype = "text"; text = @{ content = "MathHub 告警链路测试 $(Get-Date -Format 'yyyy-MM-dd HH:mm')" } } | ConvertTo-Json -Depth 4
+$bytes = [System.Text.Encoding]::UTF8.GetBytes($payload)
+Invoke-WebRequest -Uri $url -Method Post -ContentType "application/json; charset=utf-8" -Body $bytes -UseBasicParsing
+# 预期：机器人收到一条中文测试消息
+~~~
+
+探针自测（强制失败，不依赖真实故障）：
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\Codex\Projects\MathHub\scripts\health-watch.ps1" -ForceFail -WebhookUrl $url
+# 预期：退出码 1，机器人收到 [MathHub] 监控告警
+~~~
+
+注册 5 分钟计划任务：
+
+~~~powershell
+$script = "D:\Codex\Projects\MathHub\scripts\health-watch.ps1"
+$args = '-NoProfile -ExecutionPolicy Bypass -File "' + $script + '" -BaseUrl http://127.0.0.1:8081 -ContainerPrefix mathhub-prod -DiskDrive D -WebhookUrl "' + $url + '" -LogPath "D:\MathHubBackups\health-watch.log"'
+$action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $args
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 5)
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -RestartCount 2 -RestartInterval (New-TimeSpan -Minutes 1)
+Register-ScheduledTask -TaskName "MathHub Health Watch" -Action $action -Trigger $trigger -Settings $settings -Description "MathHub 5-minute health/disk/container/certificate probe" -Force
+Get-ScheduledTaskInfo -TaskName "MathHub Health Watch" | Select-Object LastRunTime,LastTaskResult,NextRunTime
+~~~
+
+HTTPS 窗口完成后，把任务的 -BaseUrl 改为 https://<域名> 并增加 -Domain <域名>，重新注册同一任务；确认第二天日志有记录、LastTaskResult=0。
+
+### 13.3 D5：窗口与值班确认
+
+- 确认窗口为 **2026-11-11（周三）22:00–23:00**，预留 60 分钟；如调整，在 11-10 12:00 前更新第 9 节。
+- 值班：项目负责人（窗口执行 + 回滚决策）、备份/回滚人 1 名、观察人 1 名；约定电话/群。
+- 11-10 完成 T-1 备份并异地复制；通知使用者“22:00 起 10–20 分钟可能无法登录/访问，Cookie 会因 Secure 变更要求重新登录”。
+- 窗口内不写代码、不新增未演练步骤。
+
+### 13.4 Docker 登录自启（人工）
+
+1. 打开 Docker Desktop → Settings → General → 勾选 **Start Docker Desktop when you sign in**，Apply & Restart。
+2. 注销/重新登录 Windows（或重启）后确认 docker info 可用；若不能重启，至少确认设置已保存，并依赖计划任务 RestartCount=3 兜底。
+3. 重新登录后手动触发一次备份：Start-ScheduledTask "MathHub Daily Backup"，确认 LastTaskResult=0。
+
+### 13.5 生产演示数据（A′ 受控播种，窗口前完成）
+
+> 不整库导入开发库；以下步骤保留生产 admin 账号，只新增干净演示账号与业务内容。演示密码只放密码管理器。
+
+**步骤 1：生产备份（两次备份的第一次）**
+
+~~~powershell
+cd D:\Codex\Projects\MathHub
+.\scripts\backup.ps1 -BackupRoot D:\MathHubBackups
+# 记录新目录（形如 D:\MathHubBackups\20261109-XXXXXX）并检查 manifest.json 四件套
+~~~
+
+**步骤 2：创建演示账号**
+
+浏览器打开 http://localhost:8081 → 用生产 admin 登录 → 管理台 → 账号与角色 → 创建：
+- demo-teacher（角色：教师；显示名：演示教师）
+- demo-student（角色：学生；显示名：演示学生）
+
+密码用随机 12+ 位，立即存入密码管理器；不要写入仓库/文档。若账号已存在则跳过创建并复用。
+
+**步骤 3：创建课程并上传样本**
+
+1. demo-teacher 登录 → /teacher 或 /teacher/resources → 创建课程：
+   - 编码：DEMO-2026
+   - 名称：数学建模演示课程
+2. 在 /teacher/resources 选择该课程，依次上传以下开发库样本（文件在 backend\var\uploads\）：
+   - 0a683bd4-a7db-4f7b-889e-6ab55683a8be.docx → 标题 双端联调讲义
+   - 2c46d2a6-9495-4a8f-ac58-9843a4701731.pptx → 标题 灵敏度分析与论文结构
+   - 4fb75715-d0d7-47d6-8d2f-c9a4b4520f27.pdf → 标题 线性规划预览验证
+   - 可选：4e1b3cdb-0dad-42e7-aa15-b819fbaa8fb6.docx、888310f1-bea1-4987-b367-196edeb96242.pdf
+3. 逐个点击“发布”，等待状态变为“已发布”；若失败，先查看解析原因并重试，不要继续后面的验收。
+
+**步骤 4：加入学生成员**
+
+管理员或 demo-teacher 打开课程详情 → 成员管理 → 添加 demo-student（学生角色），确认成员列表出现该账号。也可在 /admin/courses → DEMO-2026 → 添加成员。
+
+**步骤 5：生成一次 AI 会话与引用**
+
+demo-student 登录 → /student/assistant → 提问：
+- 线性规划的标准形和约束条件是什么？
+- 预期：回答带引用；若有 PDF/PPTX，引用应显示页码/幻灯片编号。
+
+**步骤 6：第二次备份与证据**
+
+~~~powershell
+.\scripts\backup.ps1 -BackupRoot D:\MathHubBackups
+docker exec mathhub-prod-mysql mysql -umathhub -pmathhub-dev-only mathhub -N -B -e "select 'users',count(*) from users union all select 'courses',count(*) from courses union all select 'members',count(*) from course_members union all select 'resources',count(*) from resources union all select 'chunks',count(*) from resource_chunks union all select 'sessions',count(*) from chat_sessions;"
+~~~
+
+预期：users ≥ 3、courses ≥ 2、members ≥ 1、resources ≥ 3、chunks > 0、sessions ≥ 1。截图首页/课程详情/AI 回答，记录到验收清单。
+
+### 13.6 窗口前完成判据
+
+全部满足才进入窗口：
+
+- [ ] 域名解析与 80/443 公网可达性已记录，D2 方式已选择（HTTP-01/DNS-01/学校 CA）。
+- [ ] Webhook 测试消息收到，探针 -ForceFail 告警收到，5 分钟任务已注册且 LastTaskResult=0。
+- [ ] 窗口日期/值班人在第 9 节确认，T-1 备份与异地副本完成。
+- [ ] Docker 登录自启已勾选；重新登录后备份任务 LastTaskResult=0。
+- [ ] A′ 播种完成并二次备份；生产 DEMO-2026 可登录、资源已发布、AI 会话有引用。
+- [ ] 生产 .env 尚未改 Secure/Cookie（窗口内步骤 2 才改）。
