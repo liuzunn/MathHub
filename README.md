@@ -8,6 +8,12 @@ Phase 11: pagination, search and platform hardening. B1/B2 introduced offset pag
 
 The portal design tokens and motion rules live in `frontend/src/design-system/`; the home page uses a restrained animated mesh hero, reduced-motion support, a searchable/filterable tool strip, and a shared `ToolIcon` component. Tool marks come from `simple-icons`; see `frontend/src/assets/tool-logos/README.md` for source and trademark notes. The home page reads competitions from `/api/v1/competitions` and, for signed-in users, shows their real courses (signed-out visitors see labeled example course cards). The small graph preview on the home page is a static illustration, while `/graph` reads live data; `admin` accounts now have a user-management and audit workspace at `/admin`.
 
+## Defense materials
+
+- [Defense material index](docs/defense/README.md)
+- [MathHub defense deck (PPTX)](docs/defense/MathHub-毕业设计答辩.pptx)
+- [Editable architecture diagram](docs/defense/mathhub-architecture.drawio)
+
 ## Local development
 
 Requirements: Node.js 20.19+ or 22.12+, npm, JDK 21, Maven 3.9+, and Docker Compose.
