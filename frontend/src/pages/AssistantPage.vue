@@ -2,11 +2,13 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
+import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
+import type { PreviewTarget } from '../components/resourcePreview'
 import { pageItems, pageQuery } from '../api/pagination'
 import { renderAnswer } from '../utils/answerRenderer'
 
 type Session = { id: number; title: string; createdAt: string }
-type Citation = { ordinal: number; resourceId: number; title: string; locatorType: string; locatorValue: string }
+type Citation = { ordinal: number; resourceId: number; title: string; locatorType: string; locatorValue: string; excerpt?: string | null }
 type Message = { id: number; role: string; content: string; citations?: Citation[] }
 
 const sessions = ref<Session[]>([])
@@ -18,6 +20,9 @@ const notice = ref('')
 const noticeTone = ref<'ok' | 'error'>('ok')
 const loadingSession = ref(false)
 const messageList = ref<HTMLElement | null>(null)
+const previewTarget = ref<PreviewTarget | null>(null)
+const previewContext = ref('')
+const previewExcerpt = ref('')
 
 const suggestions = [
   '线性规划的标准形式和求解步骤是什么？',
@@ -52,6 +57,26 @@ function citationLabel(citation: Citation) {
   if (citation.locatorType === 'table_row') return `表格行 ${citation.locatorValue}`
   return `段落 ${citation.locatorValue}`
 }
+async function openCitation(citation: Citation) {
+  try {
+    const response = await api('/api/v1/resources/' + citation.resourceId)
+    if (response.ok) {
+      const resource = await response.json() as { id?: number; title?: string; mimeType?: string | null }
+      previewTarget.value = {
+        id: citation.resourceId,
+        title: resource.title || citation.title,
+        mimeType: resource.mimeType ?? null,
+      }
+      previewContext.value = citationLabel(citation)
+      previewExcerpt.value = citation.excerpt || ''
+      return
+    }
+  } catch {
+    // fall back to the download endpoint below
+  }
+  window.open('/api/v1/resources/' + citation.resourceId + '/download', '_blank', 'noopener')
+}
+
 async function scrollToBottom() {
   await nextTick()
   if (messageList.value) messageList.value.scrollTop = messageList.value.scrollHeight
@@ -223,16 +248,19 @@ onMounted(loadSessions)
             <div v-if="message.role === 'assistant'" class="answer-body" v-html="renderAnswer(message.content)"></div>
             <p v-else>{{ message.content }}</p>
             <div v-if="message.citations?.length" class="citations">
-              <span class="citations-label">引用资料</span>
+              <span class="citations-label">引用资料 · 点击预览</span>
               <a
                 v-for="citation in message.citations"
                 :key="citation.ordinal"
                 :href="`/api/v1/resources/${citation.resourceId}/download`"
                 target="_blank"
                 rel="noopener"
+                :title="`预览引用：${citation.title}（${citationLabel(citation)}）`"
+                @click.prevent="openCitation(citation)"
               >
                 <b>[{{ citation.ordinal }}]</b> {{ citation.title }} · {{ citationLabel(citation) }}
               </a>
+              <small class="citations-help">点击引用在站内预览；DOCX/PPTX 可下载后用 Office 打开。</small>
             </div>
             <div v-if="message.role === 'assistant' && message.id > 0" class="rating">
               <button type="button" @click="rate(message.id, 1)">有帮助</button>
@@ -263,6 +291,7 @@ onMounted(loadSessions)
         </form>
       </section>
     </main>
+    <ResourcePreviewDialog :resource="previewTarget" :context="previewContext" :excerpt="previewExcerpt" @close="previewTarget = null; previewContext = ''; previewExcerpt = ''" />
   </div>
 </template>
 
@@ -299,6 +328,7 @@ onMounted(loadSessions)
 .message.user{background:var(--mh-accent-soft,#f2f0ff);border-color:#e5e2fa}
 .message strong{font-size:11px;letter-spacing:.04em;color:var(--mh-accent-ink,#625bb3)}
 .message p{margin:8px 0 0;white-space:pre-wrap;line-height:1.8;font-size:13px}
+.citations-help{display:block;margin-top:4px;color:var(--mh-muted,#78839e);font-size:10px;line-height:1.5}
 .citations{display:grid;gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid var(--mh-line,#ececf3)}
 .citations-label{font-size:11px;color:var(--mh-muted,#78839e)}
 .citations a{font-size:12px;color:var(--mh-accent-ink,#5d59a4);text-decoration:none;line-height:1.5}

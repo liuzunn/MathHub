@@ -80,7 +80,7 @@ public class ChatService {
             ResourceCitation resource=jdbc.queryForObject("SELECT r.title,rc.locator_type,rc.locator_value FROM resource_chunks rc JOIN resources r ON r.id=rc.resource_id WHERE rc.id=?",(rs,n)->new ResourceCitation(rs.getString("title"),rs.getString("locator_type"),rs.getString("locator_value")),chunkId);
             int ordinal=contexts.size()+1;
             contexts.add(Map.of("text",String.valueOf(hit.get("text")),"citation",ordinal));
-            citations.add(new CitationView(ordinal,resourceId,resource.title(),resource.locatorType(),resource.locatorValue()));
+            citations.add(new CitationView(ordinal,resourceId,resource.title(),resource.locatorType(),resource.locatorValue(),excerpt(hit.get("text"))));
             chunkIds.add(chunkId);
         }
         Map<?,?> generated=ai.generate(question,contexts);
@@ -110,13 +110,17 @@ public class ChatService {
     }
     private SessionView session(long id,long user){try{return jdbc.queryForObject("SELECT id,title,created_at FROM chat_sessions WHERE id=? AND user_id=?",(r,n)->new SessionView(r.getLong("id"),r.getString("title"),r.getTimestamp("created_at").toInstant().toString()),id,user);}catch(EmptyResultDataAccessException e){throw new ResponseStatusException(NOT_FOUND,"会话不存在。");}}
     private MessageView message(long id,String role,String content,String created){
-        List<CitationView> refs=jdbc.query("SELECT mc.ordinal,r.id,r.title,rc.locator_type,rc.locator_value FROM message_citations mc JOIN resource_chunks rc ON rc.id=mc.chunk_id JOIN resources r ON r.id=rc.resource_id WHERE mc.message_id=? ORDER BY mc.ordinal",(r,n)->new CitationView(r.getInt("ordinal"),r.getLong("id"),r.getString("title"),r.getString("locator_type"),r.getString("locator_value")),id);
+        List<CitationView> refs=jdbc.query("SELECT mc.ordinal,r.id,r.title,rc.locator_type,rc.locator_value,rc.text_content FROM message_citations mc JOIN resource_chunks rc ON rc.id=mc.chunk_id JOIN resources r ON r.id=rc.resource_id WHERE mc.message_id=? ORDER BY mc.ordinal",(r,n)->new CitationView(r.getInt("ordinal"),r.getLong("id"),r.getString("title"),r.getString("locator_type"),r.getString("locator_value"),excerpt(r.getString("text_content"))),id);
         return new MessageView(id,role,content,created,refs);
+    }
+    private static String excerpt(Object value){
+        String text=value==null?"":String.valueOf(value).strip();
+        return text.length()<=400?text:text.substring(0,399)+"…";
     }
     private record ResourceCitation(String title,String locatorType,String locatorValue){}
     public record SessionView(long id,String title,String createdAt){}
     public record MessageView(long id,String role,String content,String createdAt,List<CitationView> citations){}
     public record ConversationView(SessionView session,List<MessageView> messages){}
-    public record CitationView(int ordinal,long resourceId,String title,String locatorType,String locatorValue){}
+    public record CitationView(int ordinal,long resourceId,String title,String locatorType,String locatorValue,String excerpt){}
     public record AnswerView(long userMessageId,long assistantMessageId,String answer,List<CitationView> citations,boolean refused){}
 }

@@ -1,0 +1,6 @@
+Phase 12 acceptance report
+timestamp: 2026-12-12 10:19:46
+api_exit: 0
+ui_exit: 0
+result: PASS
+evidence: docs/analysis/acceptance/latest

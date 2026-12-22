@@ -27,6 +27,7 @@ export const router = createRouter({
     { path: '/teacher/resources', component: ResourceManagerPage, meta: { role: 'teacher' } },
     { path: '/teacher/knowledge', component: () => import('./pages/KnowledgeManagerPage.vue'), meta: { role: 'teacher' } },
     { path: '/graph', component: () => import('./pages/GraphPage.vue'), meta: { auth: true } },
+    { path: '/analysis', component: () => import('./pages/AnalysisPage.vue'), meta: { auth: true } },
     { path: '/admin', component: AdminDashboardPage, meta: { role: 'admin' } },
     { path: '/admin/courses', component: () => import('./pages/AdminCoursesPage.vue'), meta: { role: 'admin' } },
     { path: '/forbidden', component: () => import('./pages/ForbiddenPage.vue') },

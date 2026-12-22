@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
 import io
 import json
 import os
@@ -9,16 +8,21 @@ import urllib.error
 import urllib.request
 import zipfile
 from functools import lru_cache
-from typing import Any, Dict, List, Optional
-from typing_extensions import Annotated
+from typing import Any, Dict, List
 
 from docx import Document
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from pptx import Presentation
 from pypdf import PdfReader
 
+from app.analysis.router import router as analysis_router
+from app.internal_auth import require_service_key
+
 app = FastAPI(title="MathHub AI document service", version="0.1.0")
+# Analysis endpoints keep their own router-level key check; the extra dependency is
+# idempotent and pins the same auth boundary as the document endpoints below.
+app.include_router(analysis_router, dependencies=[Depends(require_service_key)])
 MAX_FILE_BYTES = int(os.getenv("AI_MAX_FILE_BYTES", "52428800"))
 CHUNK_CHARS = int(os.getenv("AI_CHUNK_CHARS", "1600"))
 CHUNK_OVERLAP = min(120, max(1, CHUNK_CHARS // 8))
@@ -26,12 +30,6 @@ CHROMA_PATH = os.getenv("CHROMA_PATH", "./var/chroma")
 OLLAMA_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_EMBED_MODEL", "nomic-embed-text")
 COLLECTION = os.getenv("CHROMA_COLLECTION", "mathhub_chunks")
-
-
-def require_service_key(value: Annotated[Optional[str], Header(alias="X-MathHub-Internal-Key")] = None) -> None:
-    expected = os.getenv("AI_INTERNAL_KEY", "")
-    if not expected or not value or not hmac.compare_digest(expected, value):
-        raise HTTPException(status_code=401, detail="Unauthorized internal request")
 
 
 def extract_blocks(data: bytes, extension: str) -> list[dict[str, str]]:

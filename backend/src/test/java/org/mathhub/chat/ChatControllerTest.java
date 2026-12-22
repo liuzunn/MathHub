@@ -130,7 +130,7 @@ class ChatControllerTest {
         MathHubUserPrincipal student = TestPrincipals.of(7, "student01", "student");
         when(chatService.ask(eq(12L), eq("线性规划的标准形式是什么？"), eq(student))).thenReturn(
                 new ChatService.AnswerView(30L, 31L, "标准形式要求目标函数最大化……", List.of(
-                        new ChatService.CitationView(1, 5L, "第一讲 线性规划", "page", "3")), false));
+                        new ChatService.CitationView(1, 5L, "第一讲 线性规划", "page", "3", "目标函数与约束条件的标准形式")), false));
 
         mvc.perform(post("/api/v1/chat/sessions/12/messages")
                         .with(user(student))

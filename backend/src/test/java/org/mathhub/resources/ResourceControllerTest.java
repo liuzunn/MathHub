@@ -188,6 +188,36 @@ class ResourceControllerTest {
     }
 
     @Test
+    void textPreviewRequiresAuthentication() throws Exception {
+        mvc.perform(get("/api/v1/resources/5/text"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void textPreviewDeniedWhenCannotReadResource() throws Exception {
+        mvc.perform(get("/api/v1/resources/5/text")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isForbidden());
+        verify(resourceService, never()).previewText(anyLong());
+    }
+
+    @Test
+    void textPreviewReturnsParsedChunks() throws Exception {
+        when(resourceAuthorization.canRead(any(), eq(5L))).thenReturn(true);
+        when(resourceService.previewText(5L)).thenReturn(new ResourceService.TextPreviewView(
+                5L, "第一讲 线性规划", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                List.of(new ResourceService.TextChunkView("paragraph", "1", "目标函数与约束条件"))));
+
+        mvc.perform(get("/api/v1/resources/5/text")
+                        .with(user(TestPrincipals.of(7, "student01", "student"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.chunks[0].locatorType").value("paragraph"))
+                .andExpect(jsonPath("$.chunks[0].text").value("目标函数与约束条件"));
+    }
+
+    @Test
     void downloadKeepsAttachmentDisposition() throws Exception {
         Path file = uploadDirectory.resolve("lecture.pdf");
         Files.writeString(file, "%PDF-1.4 test", StandardCharsets.US_ASCII);

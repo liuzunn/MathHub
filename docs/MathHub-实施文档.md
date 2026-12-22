@@ -63,19 +63,20 @@ flowchart LR
 ### 模块边界
 
 - web：Vue 页面、路由守卫、API 客户端、图表组件。
-- business-api：Spring Boot 模块（auth、users、courses、resources、competitions、tools、graph、chat、admin）。
-- ai-service：FastAPI（ingest、retrieve、generate、health）；模型适配器与向量库适配器隔离。
+- business-api：Spring Boot 模块（auth、users、courses、resources、competitions、tools、graph、chat、analysis、admin）。`analysis` 负责数据集元数据、对象级授权、文件落盘、运行记录与报告下载；数据集分析调用 AI 服务，原始行不进入 LLM。
+- ai-service：FastAPI（ingest、retrieve、generate、analysis、health）；`analysis` 提供 profile / run / report / methods 内部端点，只做确定性统计与报告生成，不判断用户权限、不读 MySQL。模型适配器与向量库适配器隔离。
 - persistence：MySQL migration/SQL；Redis 非必需。
 
 ## 5. API 边界（/api/v1）
 
 认证：POST /auth/login、POST /auth/refresh、POST /auth/logout、GET /me。
 课程：GET /courses、GET /courses/{id}、POST /courses（教师）、PUT /courses/{id}、GET /courses/{id}/resources。
-资源：POST /resources（multipart）、GET /resources/{id}、POST /resources/{id}/publish、POST /resources/{id}/withdraw、GET /resources/{id}/download-url。
+资源：POST /resources（multipart）、GET /resources/{id}、GET /resources/{id}/preview（PDF/图片内嵌预览）、GET /resources/{id}/text（已解析文本预览）、POST /resources/{id}/publish、POST /resources/{id}/withdraw、GET /resources/{id}/download-url。
 竞赛/工具：GET /competitions、GET /competitions/{id}；GET /tools、GET /tools/{slug}。
 知识：GET /graph?courseId=&keyword=；POST/PUT/DELETE /knowledge-nodes、/knowledge-edges（教师）。
 问答：POST /chat/sessions、GET /chat/sessions/{id}、POST /chat/sessions/{id}/messages（可选 SSE）；POST /chat/messages/{id}/feedback。
-AI 内部：POST /internal/ingest、POST /internal/retrieve、POST /internal/generate、GET /internal/health。服务间密钥或 mTLS；不得暴露公网。
+数据分析：POST/GET /analysis/datasets；GET/DELETE /analysis/datasets/{id}；POST /analysis/datasets/{id}/profile（重试画像）；GET /analysis/datasets/{id}/download；POST /analysis/datasets/{id}/runs；GET /analysis/runs/{id}；GET /analysis/runs/{id}/report（docx）；GET /analysis/methods。数据集可见性 = uploader ∨ admin ∨ 课程可读；删除另需 uploader/admin/课程可管理；越权 404。
+AI 内部：POST /internal/ingest、POST /internal/retrieve、POST /internal/generate、GET /internal/health；分析模块 POST /internal/analysis/profile、POST /internal/analysis/run、POST /internal/analysis/report、GET /internal/analysis/methods。分析 run 在 Ollama 可用时追加 AI 解读（只读聚合结果 + 数字回查，失败降级为 null 且统计仍成功）；report 在含解读时插入标注为仅供参考的 AI 段。服务间密钥或 mTLS；不得暴露公网。
 
 浏览器业务 API 使用服务端 HTTP Session 与 HttpOnly 会话 Cookie；登录状态保存在 Spring Security `SecurityContextRepository` 中。所有写请求保留 CSRF 校验，前端先读取 `GET /auth/csrf` 并在 `X-XSRF-TOKEN` 请求头回传。开发环境由 Vite 将 `/api` 代理到 Spring Boot，生产环境由同源反向代理转发，避免开放宽泛 CORS。`POST /auth/refresh` 刷新当前会话有效期；`POST /auth/logout` 由服务端注销会话。
 
@@ -115,6 +116,8 @@ AI 内部：POST /internal/ingest、POST /internal/retrieve、POST /internal/gen
 | chat_messages | id PK, session_id FK, role, content, model_name, latency_ms, created_at | (session_id,created_at) |
 | message_citations | message_id FK, chunk_id FK, ordinal, PK(message_id,chunk_id) | chunk_id |
 | message_feedback | message_id FK, user_id FK, rating, comment, UNIQUE(message_id,user_id) | user_id |
+| analysis_datasets | id PK, course_id FK NULL, uploader_id FK, title, original_filename, storage_key UNIQUE, mime_type, size_bytes, sha256, row_count, column_count, columns_json, status, error_code, error_message, created_at, updated_at | (uploader_id,created_at), (course_id,created_at)；个人数据集 course_id NULL |
+| analysis_runs | id PK, dataset_id FK, requested_by FK, analysis_type, plan_json, status, result_json, interpretation, model_name, warnings_json, error_code, error_message, duration_ms, created_at, finished_at | (dataset_id,created_at), (requested_by,created_at)；结果 AST 只存聚合值 |
 | audit_logs | id PK, actor_id FK NULL, action, target_type, target_id, trace_id, created_at | (target_type,target_id), created_at |
 
 外键删除策略默认 RESTRICT；用户停用不级联删除历史。资源撤回使用 status 更新并触发向量不可检索。敏感字段不进入日志。所有教师写入接口校验课程 owner/member 权限。数据库迁移使用 Flyway；生产环境禁用自动建表。
@@ -135,6 +138,7 @@ AI 内部：POST /internal/ingest、POST /internal/retrieve、POST /internal/gen
 | 教师工作台 | 课程概览、资源解析状态、最近问答反馈；仅显示有权课程 |
 | 资源管理 | 上传拖放、元数据、范围、状态过滤；发布/撤回二次确认；解析错误可重试 |
 | 知识管理 | 节点/关系表单、重复检查、关联资源；避免首版自由画布编辑 |
+| 数据分析 | 上传 CSV/XLSX、变量画像、方法/目的选择、结果三线表、AI 解读、导出 Word；个人与课程数据集、失败可重试、历史运行可回看 |
 | 管理员 | 用户、角色、课程授权、审计查询；危险操作记录操作者 |
 
 视觉方向：浅色或深色中性色搭配蓝紫强调色；首页突出内容而非持续动画。后台页面保持高密度、清晰可读，与门户视觉一致但采用效率布局。
@@ -165,9 +169,10 @@ HTTPS；密码使用 BCrypt/Argon2；JWT 短时访问令牌配合安全刷新策
 6. **问答闭环**：Spring 授权后调用 AI，展示引用、会话、反馈、拒答；验证跨课程隔离。资源发布后由 Spring 调内部服务解析/索引；每次检索只传当前用户可访问的已发布资源 ID；回答引用关联到 MySQL `resource_chunks` 和 `message_citations`。
 7. **知识图谱**：关系表 CRUD、查询 API、Cytoscape 页面与资源关联。
 8. **部署与收尾**：Docker Compose、反向代理、备份恢复、日志脱敏、性能和验收清单。
+9. **智能数据分析（Phase 12 批 A）**：V6 两表、Spring `analysis` 模块与授权、AI `analysis` 包（profile/run/report）、前端 `/analysis` 页、三线表 Word 报告；契约见 `docs/analysis/02-技术方案与最小化改动.md` 与 `docs/analysis/06-批A实施计划与进度.md`，最小改动、同步更新实施文档/分页契约/验收清单。
 
 每个 Codex 提示都要限定“只做本阶段、遵循现有接口、不得擅自新增技术栈、先检查仓库状态、完成后列出文件和验证命令”。阶段依赖顺序不可颠倒；可选项目空间放在核心闭环验收之后。
 
 ## 附录 A：实现约定
 
-状态建议：resources `draft,processing,ready,published,withdrawn,failed`；ingestion_jobs `queued,running,succeeded,failed,cancelled`。资源发布要求解析成功（纯外链资源可跳过）。知识节点类型 `concept,algorithm,tool,competition,course,resource`；关系类型用受控字典（prerequisite, uses, applies_to, teaches, references）。所有时间字段使用 UTC；接口返回 ISO-8601。
+状态建议：resources `draft,processing,ready,published,withdrawn,failed`；ingestion_jobs `queued,running,succeeded,failed,cancelled`；analysis_datasets `probing,ready,failed`（failed 可重试画像）；analysis_runs `running,succeeded,failed`（同步运行，失败保留 error_code）。资源发布要求解析成功（纯外链资源可跳过）。知识节点类型 `concept,algorithm,tool,competition,course,resource`；关系类型用受控字典（prerequisite, uses, applies_to, teaches, references）。所有时间字段使用 UTC；接口返回 ISO-8601。

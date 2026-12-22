@@ -264,6 +264,9 @@ function actionLabel(action: string) {
     'resource.published': '发布资源',
     'resource.withdrawn': '撤回资源',
     'resource.retry': '重试解析',
+    'analysis.dataset.uploaded': '上传数据集',
+    'analysis.dataset.deleted': '删除数据集',
+    'analysis.run.created': '运行分析',
     'course.member.added': '添加课程成员',
     'course.member.removed': '移除课程成员',
     'course.owner.changed': '变更课程负责人',
@@ -276,7 +279,7 @@ function actionLabel(action: string) {
   return labels[action] || action
 }
 function targetLabel(type: string) {
-  const labels: Record<string, string> = { user: '账号', resource: '资源', course: '课程', knowledge_node: '知识节点', knowledge_edge: '知识关系' }
+  const labels: Record<string, string> = { user: '账号', resource: '资源', course: '课程', knowledge_node: '知识节点', knowledge_edge: '知识关系', analysis_dataset: '分析数据集', analysis_run: '分析运行' }
   return labels[type] || type
 }
 </script>
@@ -380,6 +383,7 @@ function targetLabel(type: string) {
               <option value="user.roles.updated" /><option value="user.password.reset" /><option value="resource.published" />
               <option value="resource.withdrawn" /><option value="course.member.added" /><option value="course.owner.changed" />
               <option value="user.profile.updated" /><option value="user.password.changed" /><option value="graph.edge.created" />
+              <option value="analysis.dataset.uploaded" /><option value="analysis.dataset.deleted" /><option value="analysis.run.created" />
             </datalist>
             <label>对象类型
               <select v-model="auditTarget">
@@ -389,6 +393,8 @@ function targetLabel(type: string) {
                 <option value="course">课程</option>
                 <option value="knowledge_node">知识节点</option>
                 <option value="knowledge_edge">知识关系</option>
+                <option value="analysis_dataset">分析数据集</option>
+                <option value="analysis_run">分析运行</option>
               </select>
             </label>
             <button class="dash-primary" type="button" :disabled="auditLoading" @click="loadAudit(0)">{{ auditLoading ? '查询中…' : '查询' }}</button>

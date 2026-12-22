@@ -1,0 +1,106 @@
+{
+  "timestamp": "2026-12-13T04:07:30.527Z",
+  "checks": [
+    {
+      "name": "student login",
+      "ok": true,
+      "detail": "http://127.0.0.1:8081/student"
+    },
+    {
+      "name": "SPSS visible in tools",
+      "ok": true,
+      "detail": "SPSS in page"
+    },
+    {
+      "name": "competitions 2026",
+      "ok": true,
+      "detail": "2026"
+    },
+    {
+      "name": "competitions 2025",
+      "ok": true,
+      "detail": "2025"
+    },
+    {
+      "name": "competitions 2024",
+      "ok": true,
+      "detail": "2024"
+    },
+    {
+      "name": "competition page scroll unlocked",
+      "ok": true,
+      "detail": "{\"cls\":\"\",\"overflow\":\"visible\"}"
+    },
+    {
+      "name": "competition page wheel scrolls",
+      "ok": true,
+      "detail": "scrollY=520"
+    },
+    {
+      "name": "latest resources cards",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "latest resources grid",
+      "ok": true,
+      "detail": "grid"
+    },
+    {
+      "name": "AI assistant answer",
+      "ok": true,
+      "detail": "169 chars"
+    },
+    {
+      "name": "AI assistant citations",
+      "ok": true,
+      "detail": "45"
+    },
+    {
+      "name": "citation dialog opens",
+      "ok": true,
+      "detail": "dialog visible"
+    },
+    {
+      "name": "citation dialog locator",
+      "ok": true,
+      "detail": "locator shown"
+    },
+    {
+      "name": "citation dialog excerpt",
+      "ok": true,
+      "detail": "excerpt shown"
+    },
+    {
+      "name": "course page scroll unlocked",
+      "ok": true,
+      "detail": "{\"cls\":\"\",\"overflow\":\"visible\"}"
+    },
+    {
+      "name": "course preview action",
+      "ok": true,
+      "detail": "预览课程 button"
+    },
+    {
+      "name": "course text preview",
+      "ok": true,
+      "detail": "DOCX | 线性规划建模与灵敏度分析 | 文本预览（由解析结果生成） | 下载原文件 | ✕ | 段落 1 |  | 线性规划建模与灵敏度分析 |  | 段落 2 |  | 数学建模方法与实践课程讲义 "
+    },
+    {
+      "name": "courseware download link",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "courseware download works",
+      "ok": true,
+      "detail": "线性规划建模与灵敏度分析 37938 B"
+    },
+    {
+      "name": "no browser console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

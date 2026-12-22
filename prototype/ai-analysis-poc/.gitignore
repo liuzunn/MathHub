@@ -1,0 +1,11 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.pyc
+.pytest_cache/
+
+# 原型临时输出（正式样例见 out/sample-report.docx 与 out/sample-result.json）
+out/tmp-*
+out/_*
+out/preview-*
+tests/_tmp*/

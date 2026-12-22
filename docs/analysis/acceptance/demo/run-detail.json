@@ -1,0 +1,2645 @@
+{
+  "id": 5,
+  "datasetId": 5,
+  "mode": "auto",
+  "status": "succeeded",
+  "plan": {
+    "source": "auto",
+    "items": [
+      {
+        "id": "A1",
+        "method": "descriptives",
+        "method_label": "描述统计与频数分析",
+        "title": "描述统计与频数分析",
+        "variables": [
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长",
+          "前测成绩",
+          "后测成绩",
+          "成绩",
+          "满意度",
+          "性别",
+          "年级",
+          "专业",
+          "Q1",
+          "Q2",
+          "Q3",
+          "Q4",
+          "Q5"
+        ],
+        "rationale": "对连续变量报告 N、均值、标准差、最小值、中位数、最大值；对分类变量报告频数与百分比。"
+      },
+      {
+        "id": "A2",
+        "method": "normality",
+        "method_label": "Shapiro-Wilk 正态性检验",
+        "title": "Shapiro-Wilk 正态性检验",
+        "variables": [
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长",
+          "前测成绩",
+          "后测成绩"
+        ],
+        "rationale": "Shapiro-Wilk 检验用于判断数据是否偏离正态（n≤5000）。p<0.05 提示偏离正态，需谨慎使用参数检验或改用非参数方法。"
+      },
+      {
+        "id": "A3",
+        "method": "independent_t_test",
+        "method_label": "独立样本 t 检验",
+        "title": "性别对学习动机得分的独立样本 t 检验",
+        "variables": [
+          "性别",
+          "学习动机得分"
+        ],
+        "rationale": "独立样本 t 检验比较两组均值差异；先做 Levene 方差齐性检验，方差不齐时采用 Welch 校正自由度。"
+      },
+      {
+        "id": "A4",
+        "method": "one_way_anova",
+        "method_label": "单因素方差分析",
+        "title": "年级对学习动机得分的单因素方差分析",
+        "variables": [
+          "年级",
+          "学习动机得分"
+        ],
+        "rationale": "单因素方差分析检验 k 组均值是否相等，F = MS组间 / MS组内，效应量使用 eta 方。"
+      },
+      {
+        "id": "A5",
+        "method": "chi_square",
+        "method_label": "卡方独立性检验",
+        "title": "性别与年级的卡方独立性检验",
+        "variables": [
+          "性别",
+          "年级"
+        ],
+        "rationale": "Pearson 卡方独立性检验比较两个分类变量的频数分布，效应量为 Cramér's V；期望频数<5 时结果需谨慎。"
+      },
+      {
+        "id": "A6",
+        "method": "correlation",
+        "method_label": "相关分析",
+        "title": "变量间相关分析",
+        "variables": [
+          "前测成绩",
+          "后测成绩",
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长"
+        ],
+        "rationale": "Pearson 相关衡量线性相关，Spearman 相关基于秩次衡量单调相关；p 值由 t 近似检验给出。"
+      },
+      {
+        "id": "A7",
+        "method": "ols_multiple",
+        "method_label": "多元线性回归",
+        "title": "学习动机得分的多元线性回归",
+        "variables": [
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长",
+          "前测成绩"
+        ],
+        "rationale": "多元普通最小二乘回归，分类预测变量按哑变量处理（首水平为参照），报告偏回归系数、标准误、t、VIF、R²、调整 R² 与 F 检验。"
+      }
+    ]
+  },
+  "result": {
+    "schema_version": "mathhub.analysis.result/1.0",
+    "meta": {
+      "generated_at": "2026-12-13T03:41:14+00:00",
+      "tool": {
+        "name": "mathhub-ai-analysis-poc",
+        "version": "0.1.0"
+      },
+      "engine": "pure-python deterministic statistics",
+      "input": {
+        "filename": "sample_questionnaire.csv",
+        "sha256": "2fc26ee13a4cef9630504511a70ab7fe7239aa4a159146c3fcf54c625f9b4902",
+        "size_bytes": 16525,
+        "format": "csv",
+        "encoding": "utf-8-sig",
+        "delimiter": ",",
+        "sheet": null,
+        "sheet_names": [],
+        "n_rows": 176,
+        "n_columns": 21,
+        "warnings": []
+      },
+      "options": {
+        "alpha": 0.05,
+        "includeInterpretation": true,
+        "mode": "auto",
+        "goal": "比较不同性别与专业的学习动机和成绩差异，并分析学习动机、学习策略与后测成绩的关系",
+        "report": {
+          "title": "比较不同性别与专业的学习动机和成绩差异，并分析学习动机、学习策略与后测成绩的关系"
+        }
+      },
+      "warnings": [
+        "变量 '学习动机得分' 显著偏离正态（p=0.010*）。",
+        "变量 '每周学习时长' 显著偏离正态（p<0.001***）。",
+        "变量 '后测成绩' 显著偏离正态（p<0.001***）。"
+      ]
+    },
+    "dataset": {
+      "n_rows": 176,
+      "n_columns": 21,
+      "n_complete_rows": 32,
+      "missing_cells": 144,
+      "missing_rate": 0.039,
+      "counts": {
+        "continuous": 7,
+        "nominal": 3,
+        "ordinal": 9,
+        "id": 1,
+        "text": 1
+      },
+      "variables": [
+        {
+          "name": "编号",
+          "label": "编号",
+          "type": "id",
+          "type_label": "ID",
+          "role": "id",
+          "role_label": "标识",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 176,
+          "declared": false,
+          "warnings": []
+        },
+        {
+          "name": "性别",
+          "label": "性别",
+          "type": "nominal",
+          "type_label": "名义",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 2,
+          "declared": false,
+          "warnings": [],
+          "levels": [
+            {
+              "value": "女",
+              "count": 106,
+              "percent": 60.23
+            },
+            {
+              "value": "男",
+              "count": 70,
+              "percent": 39.77
+            }
+          ]
+        },
+        {
+          "name": "年级",
+          "label": "年级",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 4,
+          "declared": false,
+          "warnings": [],
+          "levels": [
+            {
+              "value": "大一",
+              "count": 44,
+              "percent": 25.0
+            },
+            {
+              "value": "大三",
+              "count": 44,
+              "percent": 25.0
+            },
+            {
+              "value": "大二",
+              "count": 44,
+              "percent": 25.0
+            },
+            {
+              "value": "大四",
+              "count": 44,
+              "percent": 25.0
+            }
+          ]
+        },
+        {
+          "name": "专业",
+          "label": "专业",
+          "type": "nominal",
+          "type_label": "名义",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 4,
+          "declared": false,
+          "warnings": [],
+          "levels": [
+            {
+              "value": "统计学",
+              "count": 44,
+              "percent": 25.0
+            },
+            {
+              "value": "教育技术",
+              "count": 44,
+              "percent": 25.0
+            },
+            {
+              "value": "数学与应用数学",
+              "count": 44,
+              "percent": 25.0
+            },
+            {
+              "value": "计算机科学",
+              "count": 44,
+              "percent": 25.0
+            }
+          ]
+        },
+        {
+          "name": "Q1",
+          "label": "Q1",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.517045,
+            "sd": 0.944,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 4.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.214545,
+            "kurtosis": -0.51386
+          },
+          "levels": [
+            {
+              "value": "4",
+              "count": 67,
+              "percent": 38.07
+            },
+            {
+              "value": "3",
+              "count": 57,
+              "percent": 32.39
+            },
+            {
+              "value": "5",
+              "count": 26,
+              "percent": 14.77
+            },
+            {
+              "value": "2",
+              "count": 24,
+              "percent": 13.64
+            },
+            {
+              "value": "1",
+              "count": 2,
+              "percent": 1.14
+            }
+          ]
+        },
+        {
+          "name": "Q2",
+          "label": "Q2",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.494318,
+            "sd": 0.962124,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 4.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.236805,
+            "kurtosis": -0.449382
+          },
+          "levels": [
+            {
+              "value": "4",
+              "count": 65,
+              "percent": 36.93
+            },
+            {
+              "value": "3",
+              "count": 58,
+              "percent": 32.95
+            },
+            {
+              "value": "5",
+              "count": 26,
+              "percent": 14.77
+            },
+            {
+              "value": "2",
+              "count": 24,
+              "percent": 13.64
+            },
+            {
+              "value": "1",
+              "count": 3,
+              "percent": 1.7
+            }
+          ]
+        },
+        {
+          "name": "Q3",
+          "label": "Q3",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.477273,
+            "sd": 0.94388,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 3.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.016275,
+            "kurtosis": -0.531605
+          },
+          "levels": [
+            {
+              "value": "3",
+              "count": 70,
+              "percent": 39.77
+            },
+            {
+              "value": "4",
+              "count": 54,
+              "percent": 30.68
+            },
+            {
+              "value": "5",
+              "count": 28,
+              "percent": 15.91
+            },
+            {
+              "value": "2",
+              "count": 22,
+              "percent": 12.5
+            },
+            {
+              "value": "1",
+              "count": 2,
+              "percent": 1.14
+            }
+          ]
+        },
+        {
+          "name": "Q4",
+          "label": "Q4",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.585227,
+            "sd": 0.915647,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 4.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.209858,
+            "kurtosis": -0.342373
+          },
+          "levels": [
+            {
+              "value": "4",
+              "count": 66,
+              "percent": 37.5
+            },
+            {
+              "value": "3",
+              "count": 62,
+              "percent": 35.23
+            },
+            {
+              "value": "5",
+              "count": 29,
+              "percent": 16.48
+            },
+            {
+              "value": "2",
+              "count": 17,
+              "percent": 9.66
+            },
+            {
+              "value": "1",
+              "count": 2,
+              "percent": 1.14
+            }
+          ]
+        },
+        {
+          "name": "Q5",
+          "label": "Q5",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.25,
+            "sd": 0.947176,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 3.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": 0.091826,
+            "kurtosis": -0.50306
+          },
+          "levels": [
+            {
+              "value": "3",
+              "count": 71,
+              "percent": 40.34
+            },
+            {
+              "value": "4",
+              "count": 49,
+              "percent": 27.84
+            },
+            {
+              "value": "2",
+              "count": 35,
+              "percent": 19.89
+            },
+            {
+              "value": "5",
+              "count": 18,
+              "percent": 10.23
+            },
+            {
+              "value": "1",
+              "count": 3,
+              "percent": 1.7
+            }
+          ]
+        },
+        {
+          "name": "Q6",
+          "label": "Q6",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.267045,
+            "sd": 0.951537,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 3.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.116002,
+            "kurtosis": -0.363064
+          },
+          "levels": [
+            {
+              "value": "3",
+              "count": 68,
+              "percent": 38.64
+            },
+            {
+              "value": "4",
+              "count": 56,
+              "percent": 31.82
+            },
+            {
+              "value": "2",
+              "count": 31,
+              "percent": 17.61
+            },
+            {
+              "value": "5",
+              "count": 16,
+              "percent": 9.09
+            },
+            {
+              "value": "1",
+              "count": 5,
+              "percent": 2.84
+            }
+          ]
+        },
+        {
+          "name": "Q7",
+          "label": "Q7",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.244318,
+            "sd": 0.921162,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 3.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.017794,
+            "kurtosis": -0.296275
+          },
+          "levels": [
+            {
+              "value": "3",
+              "count": 74,
+              "percent": 42.05
+            },
+            {
+              "value": "4",
+              "count": 52,
+              "percent": 29.55
+            },
+            {
+              "value": "2",
+              "count": 31,
+              "percent": 17.61
+            },
+            {
+              "value": "5",
+              "count": 15,
+              "percent": 8.52
+            },
+            {
+              "value": "1",
+              "count": 4,
+              "percent": 2.27
+            }
+          ]
+        },
+        {
+          "name": "Q8",
+          "label": "Q8",
+          "type": "ordinal",
+          "type_label": "有序",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 5,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.284091,
+            "sd": 0.943536,
+            "min": 1.0,
+            "q1": 3.0,
+            "median": 3.0,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.55609,
+            "kurtosis": 0.031263
+          },
+          "levels": [
+            {
+              "value": "4",
+              "count": 71,
+              "percent": 40.34
+            },
+            {
+              "value": "3",
+              "count": 63,
+              "percent": 35.8
+            },
+            {
+              "value": "2",
+              "count": 23,
+              "percent": 13.07
+            },
+            {
+              "value": "5",
+              "count": 10,
+              "percent": 5.68
+            },
+            {
+              "value": "1",
+              "count": 9,
+              "percent": 5.11
+            }
+          ]
+        },
+        {
+          "name": "学习动机得分",
+          "label": "学习动机得分",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 14,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.518466,
+            "sd": 0.747864,
+            "min": 1.75,
+            "q1": 3.0,
+            "median": 3.5,
+            "q3": 4.0,
+            "max": 5.0,
+            "skewness": -0.100635,
+            "kurtosis": -0.496673
+          }
+        },
+        {
+          "name": "学习策略得分",
+          "label": "学习策略得分",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 17,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 3.261364,
+            "sd": 0.742495,
+            "min": 1.0,
+            "q1": 2.75,
+            "median": 3.25,
+            "q3": 3.75,
+            "max": 5.0,
+            "skewness": -0.245895,
+            "kurtosis": -0.0661
+          }
+        },
+        {
+          "name": "每周学习时长",
+          "label": "每周学习时长",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 106,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 10.950568,
+            "sd": 5.973695,
+            "min": 1.7,
+            "q1": 7.0,
+            "median": 9.15,
+            "q3": 13.725,
+            "max": 42.7,
+            "skewness": 1.711513,
+            "kurtosis": 4.800759
+          }
+        },
+        {
+          "name": "前测成绩",
+          "label": "前测成绩",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 129,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 80.538068,
+            "sd": 7.286126,
+            "min": 61.9,
+            "q1": 75.6,
+            "median": 80.5,
+            "q3": 86.125,
+            "max": 96.3,
+            "skewness": -0.093094,
+            "kurtosis": -0.485741
+          }
+        },
+        {
+          "name": "后测成绩",
+          "label": "后测成绩",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 128,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 85.426136,
+            "sd": 9.143797,
+            "min": 57.1,
+            "q1": 79.625,
+            "median": 86.05,
+            "q3": 91.475,
+            "max": 100.0,
+            "skewness": -0.538874,
+            "kurtosis": 0.176691
+          }
+        },
+        {
+          "name": "成绩",
+          "label": "成绩",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 128,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 79.389773,
+            "sd": 7.671342,
+            "min": 52.6,
+            "q1": 74.3,
+            "median": 79.5,
+            "q3": 84.2,
+            "max": 100.0,
+            "skewness": -0.195347,
+            "kurtosis": 0.710762
+          }
+        },
+        {
+          "name": "满意度",
+          "label": "满意度",
+          "type": "continuous",
+          "type_label": "连续",
+          "role": "numeric",
+          "role_label": "数值变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 52,
+          "declared": false,
+          "warnings": [],
+          "stats": {
+            "mean": 7.436932,
+            "sd": 1.45812,
+            "min": 3.3,
+            "q1": 6.4,
+            "median": 7.4,
+            "q3": 8.6,
+            "max": 10.0,
+            "skewness": -0.116869,
+            "kurtosis": -0.509601
+          }
+        },
+        {
+          "name": "是否使用AI",
+          "label": "是否使用AI",
+          "type": "nominal",
+          "type_label": "名义",
+          "role": "group",
+          "role_label": "分组变量",
+          "n_valid": 176,
+          "n_missing": 0,
+          "missing_rate": 0.0,
+          "unique": 2,
+          "declared": false,
+          "warnings": [],
+          "levels": [
+            {
+              "value": "是",
+              "count": 116,
+              "percent": 65.91
+            },
+            {
+              "value": "否",
+              "count": 60,
+              "percent": 34.09
+            }
+          ]
+        },
+        {
+          "name": "建议",
+          "label": "建议",
+          "type": "text",
+          "type_label": "文本",
+          "role": "text",
+          "role_label": "文本",
+          "n_valid": 32,
+          "n_missing": 144,
+          "missing_rate": 0.8182,
+          "unique": 13,
+          "declared": false,
+          "warnings": [
+            "缺失率 81.8% 偏高，分析按可用样本处理。",
+            "长文本列不参与统计分析，仅用于数据概况展示。"
+          ]
+        }
+      ],
+      "warnings": []
+    },
+    "plan": {
+      "source": "auto",
+      "items": [
+        {
+          "id": "A1",
+          "method": "descriptives",
+          "method_label": "描述统计与频数分析",
+          "title": "描述统计与频数分析",
+          "variables": [
+            "学习动机得分",
+            "学习策略得分",
+            "每周学习时长",
+            "前测成绩",
+            "后测成绩",
+            "成绩",
+            "满意度",
+            "性别",
+            "年级",
+            "专业",
+            "Q1",
+            "Q2",
+            "Q3",
+            "Q4",
+            "Q5"
+          ],
+          "rationale": "对连续变量报告 N、均值、标准差、最小值、中位数、最大值；对分类变量报告频数与百分比。"
+        },
+        {
+          "id": "A2",
+          "method": "normality",
+          "method_label": "Shapiro-Wilk 正态性检验",
+          "title": "Shapiro-Wilk 正态性检验",
+          "variables": [
+            "学习动机得分",
+            "学习策略得分",
+            "每周学习时长",
+            "前测成绩",
+            "后测成绩"
+          ],
+          "rationale": "Shapiro-Wilk 检验用于判断数据是否偏离正态（n≤5000）。p<0.05 提示偏离正态，需谨慎使用参数检验或改用非参数方法。"
+        },
+        {
+          "id": "A3",
+          "method": "independent_t_test",
+          "method_label": "独立样本 t 检验",
+          "title": "性别对学习动机得分的独立样本 t 检验",
+          "variables": [
+            "性别",
+            "学习动机得分"
+          ],
+          "rationale": "独立样本 t 检验比较两组均值差异；先做 Levene 方差齐性检验，方差不齐时采用 Welch 校正自由度。"
+        },
+        {
+          "id": "A4",
+          "method": "one_way_anova",
+          "method_label": "单因素方差分析",
+          "title": "年级对学习动机得分的单因素方差分析",
+          "variables": [
+            "年级",
+            "学习动机得分"
+          ],
+          "rationale": "单因素方差分析检验 k 组均值是否相等，F = MS组间 / MS组内，效应量使用 eta 方。"
+        },
+        {
+          "id": "A5",
+          "method": "chi_square",
+          "method_label": "卡方独立性检验",
+          "title": "性别与年级的卡方独立性检验",
+          "variables": [
+            "性别",
+            "年级"
+          ],
+          "rationale": "Pearson 卡方独立性检验比较两个分类变量的频数分布，效应量为 Cramér's V；期望频数<5 时结果需谨慎。"
+        },
+        {
+          "id": "A6",
+          "method": "correlation",
+          "method_label": "相关分析",
+          "title": "变量间相关分析",
+          "variables": [
+            "前测成绩",
+            "后测成绩",
+            "学习动机得分",
+            "学习策略得分",
+            "每周学习时长"
+          ],
+          "rationale": "Pearson 相关衡量线性相关，Spearman 相关基于秩次衡量单调相关；p 值由 t 近似检验给出。"
+        },
+        {
+          "id": "A7",
+          "method": "ols_multiple",
+          "method_label": "多元线性回归",
+          "title": "学习动机得分的多元线性回归",
+          "variables": [
+            "学习动机得分",
+            "学习策略得分",
+            "每周学习时长",
+            "前测成绩"
+          ],
+          "rationale": "多元普通最小二乘回归，分类预测变量按哑变量处理（首水平为参照），报告偏回归系数、标准误、t、VIF、R²、调整 R² 与 F 检验。"
+        }
+      ]
+    },
+    "results": [
+      {
+        "id": "A1",
+        "method": "descriptives",
+        "method_label": "描述统计与频数分析",
+        "title": "描述统计与频数分析",
+        "variables": [
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长",
+          "前测成绩",
+          "后测成绩",
+          "成绩",
+          "满意度",
+          "性别",
+          "年级",
+          "专业",
+          "Q1",
+          "Q2",
+          "Q3",
+          "Q4",
+          "Q5"
+        ],
+        "n": 176,
+        "statistics": {
+          "numeric": {
+            "学习动机得分": {
+              "mean": 3.518466,
+              "sd": 0.747864,
+              "min": 1.75,
+              "q1": 3.0,
+              "median": 3.5,
+              "q3": 4.0,
+              "max": 5.0,
+              "skewness": -0.100635,
+              "kurtosis": -0.496673,
+              "n": 176
+            },
+            "学习策略得分": {
+              "mean": 3.261364,
+              "sd": 0.742495,
+              "min": 1.0,
+              "q1": 2.75,
+              "median": 3.25,
+              "q3": 3.75,
+              "max": 5.0,
+              "skewness": -0.245895,
+              "kurtosis": -0.0661,
+              "n": 176
+            },
+            "每周学习时长": {
+              "mean": 10.950568,
+              "sd": 5.973695,
+              "min": 1.7,
+              "q1": 7.0,
+              "median": 9.15,
+              "q3": 13.725,
+              "max": 42.7,
+              "skewness": 1.711513,
+              "kurtosis": 4.800759,
+              "n": 176
+            },
+            "前测成绩": {
+              "mean": 80.538068,
+              "sd": 7.286126,
+              "min": 61.9,
+              "q1": 75.6,
+              "median": 80.5,
+              "q3": 86.125,
+              "max": 96.3,
+              "skewness": -0.093094,
+              "kurtosis": -0.485741,
+              "n": 176
+            },
+            "后测成绩": {
+              "mean": 85.426136,
+              "sd": 9.143797,
+              "min": 57.1,
+              "q1": 79.625,
+              "median": 86.05,
+              "q3": 91.475,
+              "max": 100.0,
+              "skewness": -0.538874,
+              "kurtosis": 0.176691,
+              "n": 176
+            },
+            "成绩": {
+              "mean": 79.389773,
+              "sd": 7.671342,
+              "min": 52.6,
+              "q1": 74.3,
+              "median": 79.5,
+              "q3": 84.2,
+              "max": 100.0,
+              "skewness": -0.195347,
+              "kurtosis": 0.710762,
+              "n": 176
+            },
+            "满意度": {
+              "mean": 7.436932,
+              "sd": 1.45812,
+              "min": 3.3,
+              "q1": 6.4,
+              "median": 7.4,
+              "q3": 8.6,
+              "max": 10.0,
+              "skewness": -0.116869,
+              "kurtosis": -0.509601,
+              "n": 176
+            }
+          },
+          "categorical": {
+            "性别": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "男",
+                  "count": 70
+                },
+                {
+                  "value": "女",
+                  "count": 106
+                }
+              ]
+            },
+            "年级": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "大一",
+                  "count": 44
+                },
+                {
+                  "value": "大二",
+                  "count": 44
+                },
+                {
+                  "value": "大三",
+                  "count": 44
+                },
+                {
+                  "value": "大四",
+                  "count": 44
+                }
+              ]
+            },
+            "专业": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "统计学",
+                  "count": 44
+                },
+                {
+                  "value": "教育技术",
+                  "count": 44
+                },
+                {
+                  "value": "数学与应用数学",
+                  "count": 44
+                },
+                {
+                  "value": "计算机科学",
+                  "count": 44
+                }
+              ]
+            },
+            "Q1": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "1",
+                  "count": 2
+                },
+                {
+                  "value": "2",
+                  "count": 24
+                },
+                {
+                  "value": "3",
+                  "count": 57
+                },
+                {
+                  "value": "4",
+                  "count": 67
+                },
+                {
+                  "value": "5",
+                  "count": 26
+                }
+              ]
+            },
+            "Q2": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "1",
+                  "count": 3
+                },
+                {
+                  "value": "2",
+                  "count": 24
+                },
+                {
+                  "value": "3",
+                  "count": 58
+                },
+                {
+                  "value": "4",
+                  "count": 65
+                },
+                {
+                  "value": "5",
+                  "count": 26
+                }
+              ]
+            },
+            "Q3": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "1",
+                  "count": 2
+                },
+                {
+                  "value": "2",
+                  "count": 22
+                },
+                {
+                  "value": "3",
+                  "count": 70
+                },
+                {
+                  "value": "4",
+                  "count": 54
+                },
+                {
+                  "value": "5",
+                  "count": 28
+                }
+              ]
+            },
+            "Q4": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "1",
+                  "count": 2
+                },
+                {
+                  "value": "2",
+                  "count": 17
+                },
+                {
+                  "value": "3",
+                  "count": 62
+                },
+                {
+                  "value": "4",
+                  "count": 66
+                },
+                {
+                  "value": "5",
+                  "count": 29
+                }
+              ]
+            },
+            "Q5": {
+              "n": 176,
+              "levels": [
+                {
+                  "value": "1",
+                  "count": 3
+                },
+                {
+                  "value": "2",
+                  "count": 35
+                },
+                {
+                  "value": "3",
+                  "count": 71
+                },
+                {
+                  "value": "4",
+                  "count": 49
+                },
+                {
+                  "value": "5",
+                  "count": 18
+                }
+              ]
+            }
+          }
+        },
+        "tables": [
+          {
+            "number": 1,
+            "caption": "表 1  连续变量描述统计",
+            "columns": [
+              "变量",
+              "N",
+              "均值",
+              "标准差",
+              "最小值",
+              "中位数",
+              "最大值",
+              "偏度"
+            ],
+            "rows": [
+              [
+                "学习动机得分",
+                "176",
+                "3.518",
+                "0.748",
+                "1.75",
+                "3.5",
+                "5",
+                "-0.101"
+              ],
+              [
+                "学习策略得分",
+                "176",
+                "3.261",
+                "0.742",
+                "1",
+                "3.25",
+                "5",
+                "-0.246"
+              ],
+              [
+                "每周学习时长",
+                "176",
+                "10.951",
+                "5.974",
+                "1.7",
+                "9.15",
+                "42.7",
+                "1.712"
+              ],
+              [
+                "前测成绩",
+                "176",
+                "80.538",
+                "7.286",
+                "61.9",
+                "80.5",
+                "96.3",
+                "-0.093"
+              ],
+              [
+                "后测成绩",
+                "176",
+                "85.426",
+                "9.144",
+                "57.1",
+                "86.05",
+                "100",
+                "-0.539"
+              ],
+              [
+                "成绩",
+                "176",
+                "79.39",
+                "7.671",
+                "52.6",
+                "79.5",
+                "100",
+                "-0.195"
+              ],
+              [
+                "满意度",
+                "176",
+                "7.437",
+                "1.458",
+                "3.3",
+                "7.4",
+                "10",
+                "-0.117"
+              ]
+            ],
+            "note": "注：标准差使用 n-1 分母；偏度=0 表示大致对称。"
+          },
+          {
+            "number": 2,
+            "caption": "表 2  分类变量频数分布",
+            "columns": [
+              "变量",
+              "类别",
+              "频数",
+              "百分比"
+            ],
+            "rows": [
+              [
+                "性别",
+                "男",
+                "70",
+                "39.8%"
+              ],
+              [
+                "性别",
+                "女",
+                "106",
+                "60.2%"
+              ],
+              [
+                "年级",
+                "大一",
+                "44",
+                "25.0%"
+              ],
+              [
+                "年级",
+                "大二",
+                "44",
+                "25.0%"
+              ],
+              [
+                "年级",
+                "大三",
+                "44",
+                "25.0%"
+              ],
+              [
+                "年级",
+                "大四",
+                "44",
+                "25.0%"
+              ],
+              [
+                "专业",
+                "统计学",
+                "44",
+                "25.0%"
+              ],
+              [
+                "专业",
+                "教育技术",
+                "44",
+                "25.0%"
+              ],
+              [
+                "专业",
+                "数学与应用数学",
+                "44",
+                "25.0%"
+              ],
+              [
+                "专业",
+                "计算机科学",
+                "44",
+                "25.0%"
+              ],
+              [
+                "Q1",
+                "1",
+                "2",
+                "1.1%"
+              ],
+              [
+                "Q1",
+                "2",
+                "24",
+                "13.6%"
+              ],
+              [
+                "Q1",
+                "3",
+                "57",
+                "32.4%"
+              ],
+              [
+                "Q1",
+                "4",
+                "67",
+                "38.1%"
+              ],
+              [
+                "Q1",
+                "5",
+                "26",
+                "14.8%"
+              ],
+              [
+                "Q2",
+                "1",
+                "3",
+                "1.7%"
+              ],
+              [
+                "Q2",
+                "2",
+                "24",
+                "13.6%"
+              ],
+              [
+                "Q2",
+                "3",
+                "58",
+                "33.0%"
+              ],
+              [
+                "Q2",
+                "4",
+                "65",
+                "36.9%"
+              ],
+              [
+                "Q2",
+                "5",
+                "26",
+                "14.8%"
+              ],
+              [
+                "Q3",
+                "1",
+                "2",
+                "1.1%"
+              ],
+              [
+                "Q3",
+                "2",
+                "22",
+                "12.5%"
+              ],
+              [
+                "Q3",
+                "3",
+                "70",
+                "39.8%"
+              ],
+              [
+                "Q3",
+                "4",
+                "54",
+                "30.7%"
+              ],
+              [
+                "Q3",
+                "5",
+                "28",
+                "15.9%"
+              ],
+              [
+                "Q4",
+                "1",
+                "2",
+                "1.1%"
+              ],
+              [
+                "Q4",
+                "2",
+                "17",
+                "9.7%"
+              ],
+              [
+                "Q4",
+                "3",
+                "62",
+                "35.2%"
+              ],
+              [
+                "Q4",
+                "4",
+                "66",
+                "37.5%"
+              ],
+              [
+                "Q4",
+                "5",
+                "29",
+                "16.5%"
+              ],
+              [
+                "Q5",
+                "1",
+                "3",
+                "1.7%"
+              ],
+              [
+                "Q5",
+                "2",
+                "35",
+                "19.9%"
+              ],
+              [
+                "Q5",
+                "3",
+                "71",
+                "40.3%"
+              ],
+              [
+                "Q5",
+                "4",
+                "49",
+                "27.8%"
+              ],
+              [
+                "Q5",
+                "5",
+                "18",
+                "10.2%"
+              ]
+            ],
+            "note": "注：百分比基于该变量的有效样本计算；缺失值不纳入频数。"
+          }
+        ],
+        "conclusion": "有效样本共 176 行。连续变量 7 个，已报告集中趋势与离散程度。分类变量按水平报告频数与百分比，便于检查样本结构与极端类别。",
+        "assumption_note": "",
+        "warnings": [],
+        "method_description": "对连续变量报告 N、均值、标准差、最小值、中位数、最大值；对分类变量报告频数与百分比。",
+        "plan_rationale": "对连续变量报告 N、均值、标准差、最小值、中位数、最大值；对分类变量报告频数与百分比。"
+      },
+      {
+        "id": "A2",
+        "method": "normality",
+        "method_label": "Shapiro-Wilk 正态性检验",
+        "title": "Shapiro-Wilk 正态性检验",
+        "variables": [
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长",
+          "前测成绩",
+          "后测成绩"
+        ],
+        "n": 176,
+        "statistics": {
+          "variables": {
+            "学习动机得分": {
+              "n": 176,
+              "W": 0.979344081147366,
+              "p": 0.010194883583431031,
+              "normal": false
+            },
+            "学习策略得分": {
+              "n": 176,
+              "W": 0.9852458083567721,
+              "p": 0.06057735090751598,
+              "normal": true
+            },
+            "每周学习时长": {
+              "n": 176,
+              "W": 0.8750115172926077,
+              "p": 6.204460363090372e-11,
+              "normal": false
+            },
+            "前测成绩": {
+              "n": 176,
+              "W": 0.9928514216020388,
+              "p": 0.542391072224161,
+              "normal": true
+            },
+            "后测成绩": {
+              "n": 176,
+              "W": 0.9704661993142907,
+              "p": 0.0008552139907189244,
+              "normal": false
+            }
+          }
+        },
+        "tables": [
+          {
+            "number": 3,
+            "caption": "表 3  Shapiro-Wilk 正态性检验",
+            "columns": [
+              "变量",
+              "N",
+              "W",
+              "p",
+              "结论"
+            ],
+            "rows": [
+              [
+                "学习动机得分",
+                "176",
+                "0.9793",
+                "0.010*",
+                "偏离正态"
+              ],
+              [
+                "学习策略得分",
+                "176",
+                "0.9852",
+                "0.061",
+                "未拒绝正态"
+              ],
+              [
+                "每周学习时长",
+                "176",
+                "0.875",
+                "<0.001***",
+                "偏离正态"
+              ],
+              [
+                "前测成绩",
+                "176",
+                "0.9929",
+                "0.542",
+                "未拒绝正态"
+              ],
+              [
+                "后测成绩",
+                "176",
+                "0.9705",
+                "<0.001***",
+                "偏离正态"
+              ]
+            ],
+            "note": "注：*** p<0.001，** p<0.01，* p<0.05；括号内为标准误（如适用）。 p≥0.05 表示未拒绝正态性假设；大样本下轻微偏离也会显著。"
+          }
+        ],
+        "conclusion": "共检验 5 个连续变量，其中 2 个未显著偏离正态。对显著偏离正态的变量，建议优先使用非参数检验（如 Mann-Whitney U、Kruskal-Wallis H）。",
+        "assumption_note": "",
+        "warnings": [
+          "变量 '学习动机得分' 显著偏离正态（p=0.010*）。",
+          "变量 '每周学习时长' 显著偏离正态（p<0.001***）。",
+          "变量 '后测成绩' 显著偏离正态（p<0.001***）。"
+        ],
+        "method_description": "Shapiro-Wilk 检验用于判断数据是否偏离正态（n≤5000）。p<0.05 提示偏离正态，需谨慎使用参数检验或改用非参数方法。",
+        "plan_rationale": "Shapiro-Wilk 检验用于判断数据是否偏离正态（n≤5000）。p<0.05 提示偏离正态，需谨慎使用参数检验或改用非参数方法。"
+      },
+      {
+        "id": "A3",
+        "method": "independent_t_test",
+        "method_label": "独立样本 t 检验",
+        "title": "性别对学习动机得分的独立样本 t 检验",
+        "variables": [
+          "性别",
+          "学习动机得分"
+        ],
+        "n": 176,
+        "statistics": {
+          "group_variable": "性别",
+          "outcome": "学习动机得分",
+          "groups": [
+            {
+              "level": "男",
+              "n": 70,
+              "mean": 3.4357142857142855,
+              "sd": 0.7657592072976183,
+              "median": 3.375
+            },
+            {
+              "level": "女",
+              "n": 106,
+              "mean": 3.57311320754717,
+              "sd": 0.7343339881209459,
+              "median": 3.5
+            }
+          ],
+          "mean_difference": -0.13739892183288438,
+          "ci95": [
+            -0.3644520282479409,
+            0.08965418458217211
+          ],
+          "levene": {
+            "statistic": 0.529757046475932,
+            "df1": 1.0,
+            "df2": 174.0,
+            "p": 0.4676873098657989
+          },
+          "student_t": -1.1943596814634916,
+          "student_df": 174,
+          "student_p": 0.2339629003281386,
+          "welch_t": -1.1841131754667096,
+          "welch_df": 143.48002057625507,
+          "welch_p": 0.23832618404318917,
+          "used": "student",
+          "chosen_t": -1.1943596814634916,
+          "chosen_df": 174,
+          "chosen_p": 0.2339629003281386,
+          "cohen_d": -0.1839456472854969,
+          "hedges_g": -0.18315163729721418
+        },
+        "tables": [
+          {
+            "number": 4,
+            "caption": "表 4  不同性别在学习动机得分上的描述统计",
+            "columns": [
+              "组别",
+              "N",
+              "均值",
+              "标准差",
+              "中位数"
+            ],
+            "rows": [
+              [
+                "男",
+                "70",
+                "3.436",
+                "0.766",
+                "3.375"
+              ],
+              [
+                "女",
+                "106",
+                "3.573",
+                "0.734",
+                "3.5"
+              ]
+            ],
+            "note": "注：标准差使用 n-1 分母。"
+          },
+          {
+            "number": 5,
+            "caption": "表 5  独立样本 t 检验结果（学习动机得分 ~ 性别）",
+            "columns": [
+              "检验项",
+              "统计量",
+              "df",
+              "p",
+              "说明"
+            ],
+            "rows": [
+              [
+                "Levene 方差齐性",
+                "0.53",
+                "1, 174",
+                "0.468",
+                "p≥0.05 视为方差齐"
+              ],
+              [
+                "t（方差齐性假设）",
+                "-1.194",
+                "174",
+                "0.234",
+                "采用"
+              ],
+              [
+                "t（Welch 校正）",
+                "-1.184",
+                "143.48",
+                "0.238",
+                "备选"
+              ]
+            ],
+            "note": "注：*** p<0.001，** p<0.01，* p<0.05；括号内为标准误（如适用）。 均值差 = -0.137，95%CI [-0.364, 0.09]，Cohen's d=-0.184。"
+          }
+        ],
+        "conclusion": "独立样本 t 检验未发现男组与女组在学习动机得分上的显著差异 （t(174)=-1.194，p=0.234）。",
+        "assumption_note": "",
+        "warnings": [],
+        "method_description": "独立样本 t 检验比较两组均值差异；先做 Levene 方差齐性检验，方差不齐时采用 Welch 校正自由度。",
+        "plan_rationale": "独立样本 t 检验比较两组均值差异；先做 Levene 方差齐性检验，方差不齐时采用 Welch 校正自由度。"
+      },
+      {
+        "id": "A4",
+        "method": "one_way_anova",
+        "method_label": "单因素方差分析",
+        "title": "年级对学习动机得分的单因素方差分析",
+        "variables": [
+          "年级",
+          "学习动机得分"
+        ],
+        "n": 176,
+        "statistics": {
+          "factor": "年级",
+          "outcome": "学习动机得分",
+          "groups": [
+            {
+              "level": "大一",
+              "n": 44,
+              "mean": 3.528409090909091,
+              "sd": 0.7761261680633134,
+              "median": 3.5
+            },
+            {
+              "level": "大二",
+              "n": 44,
+              "mean": 3.5170454545454546,
+              "sd": 0.76325063561687,
+              "median": 3.5
+            },
+            {
+              "level": "大三",
+              "n": 44,
+              "mean": 3.4943181818181817,
+              "sd": 0.7785060162491695,
+              "median": 3.5
+            },
+            {
+              "level": "大四",
+              "n": 44,
+              "mean": 3.534090909090909,
+              "sd": 0.6958993451068082,
+              "median": 3.5
+            }
+          ],
+          "ss_between": 0.04083806818181856,
+          "ss_within": 97.83664772727272,
+          "ss_total": 97.87748579545453,
+          "df_between": 3,
+          "df_within": 172,
+          "ms_between": 0.013612689393939519,
+          "ms_within": 0.5688177193446088,
+          "F": 0.023931549477087397,
+          "p": 0.9949725533511263,
+          "eta_squared": 0.0004172365876577828,
+          "omega_squared": -0.016919021135228512,
+          "levene": {
+            "statistic": 0.45944538757734443,
+            "df1": 3.0,
+            "df2": 172.0,
+            "p": 0.7109768244091195
+          }
+        },
+        "tables": [
+          {
+            "number": 6,
+            "caption": "表 6  不同年级在学习动机得分上的描述统计",
+            "columns": [
+              "组别",
+              "N",
+              "均值",
+              "标准差",
+              "中位数"
+            ],
+            "rows": [
+              [
+                "大一",
+                "44",
+                "3.528",
+                "0.776",
+                "3.5"
+              ],
+              [
+                "大二",
+                "44",
+                "3.517",
+                "0.763",
+                "3.5"
+              ],
+              [
+                "大三",
+                "44",
+                "3.494",
+                "0.779",
+                "3.5"
+              ],
+              [
+                "大四",
+                "44",
+                "3.534",
+                "0.696",
+                "3.5"
+              ],
+              [
+                "合计",
+                "176",
+                "3.518",
+                "0.748",
+                "3.5"
+              ]
+            ],
+            "note": "注：标准差使用 n-1 分母。"
+          },
+          {
+            "number": 7,
+            "caption": "表 7  单因素方差分析结果（学习动机得分 ~ 年级）",
+            "columns": [
+              "变异来源",
+              "平方和 SS",
+              "df",
+              "均方 MS",
+              "F",
+              "p"
+            ],
+            "rows": [
+              [
+                "组间",
+                "0.041",
+                "3",
+                "0.014",
+                "0.024",
+                "0.995"
+              ],
+              [
+                "组内",
+                "97.837",
+                "172",
+                "0.569",
+                "—",
+                "—"
+              ],
+              [
+                "总计",
+                "97.877",
+                "175",
+                "—",
+                "—",
+                "—"
+              ]
+            ],
+            "note": "注：*** p<0.001，** p<0.01，* p<0.05；括号内为标准误（如适用）。 η²=4.17e-04（组间平方和占总平方和比例）。"
+          }
+        ],
+        "conclusion": "单因素方差分析未发现不同年级的学习动机得分存在显著差异 （F(3, 172)=0.024，p=0.995）。",
+        "assumption_note": "",
+        "warnings": [],
+        "method_description": "单因素方差分析检验 k 组均值是否相等，F = MS组间 / MS组内，效应量使用 eta 方。",
+        "plan_rationale": "单因素方差分析检验 k 组均值是否相等，F = MS组间 / MS组内，效应量使用 eta 方。"
+      },
+      {
+        "id": "A5",
+        "method": "chi_square",
+        "method_label": "卡方独立性检验",
+        "title": "性别与年级的卡方独立性检验",
+        "variables": [
+          "性别",
+          "年级"
+        ],
+        "n": 176,
+        "statistics": {
+          "row_variable": "性别",
+          "column_variable": "年级",
+          "n": 176,
+          "observed": [
+            [
+              18.0,
+              16.0,
+              20.0,
+              16.0
+            ],
+            [
+              26.0,
+              28.0,
+              24.0,
+              28.0
+            ]
+          ],
+          "expected": [
+            [
+              17.5,
+              17.5,
+              17.5,
+              17.5
+            ],
+            [
+              26.5,
+              26.5,
+              26.5,
+              26.5
+            ]
+          ],
+          "row_levels": [
+            "男",
+            "女"
+          ],
+          "column_levels": [
+            "大一",
+            "大二",
+            "大三",
+            "大四"
+          ],
+          "chi2": 1.04366576819407,
+          "df": 3,
+          "p": 0.7906877622083204,
+          "cramers_v": 0.07700596819381149,
+          "min_expected": 17.5,
+          "cells_expected_below_5": 0,
+          "cells_expected_below_1": 0
+        },
+        "tables": [
+          {
+            "number": 8,
+            "caption": "表 8  性别 × 年级 交叉表（频数，括号内为期望频数）",
+            "columns": [
+              "性别",
+              "年级=大一",
+              "年级=大二",
+              "年级=大三",
+              "年级=大四",
+              "合计"
+            ],
+            "rows": [
+              [
+                "男",
+                "18 (17.5)",
+                "16 (17.5)",
+                "20 (17.5)",
+                "16 (17.5)",
+                "70"
+              ],
+              [
+                "女",
+                "26 (26.5)",
+                "28 (26.5)",
+                "24 (26.5)",
+                "28 (26.5)",
+                "106"
+              ],
+              [
+                "合计",
+                "44",
+                "44",
+                "44",
+                "44",
+                "176"
+              ]
+            ],
+            "note": "注：括号内为期望频数；期望频数<5 的单元格比例较高时卡方检验结果需谨慎。"
+          },
+          {
+            "number": 9,
+            "caption": "表 9  卡方独立性检验（性别 × 年级）",
+            "columns": [
+              "检验项",
+              "统计量",
+              "df",
+              "p",
+              "说明"
+            ],
+            "rows": [
+              [
+                "Pearson 卡方",
+                "1.044",
+                "3",
+                "0.791",
+                "Cramér's V=0.077"
+              ],
+              [
+                "最小期望频数",
+                "17.5",
+                "—",
+                "—",
+                "期望频数<5 的单元格 0/8"
+              ]
+            ],
+            "note": "注：*** p<0.001，** p<0.01，* p<0.05；括号内为标准误（如适用）。 Cramér's V 取值 0–1，越大表示关联越强。"
+          }
+        ],
+        "conclusion": "卡方独立性检验未发现性别与年级的显著关联 （χ²(3)=1.044，p=0.791）。",
+        "assumption_note": "",
+        "warnings": [],
+        "method_description": "Pearson 卡方独立性检验比较两个分类变量的频数分布，效应量为 Cramér's V；期望频数<5 时结果需谨慎。",
+        "plan_rationale": "Pearson 卡方独立性检验比较两个分类变量的频数分布，效应量为 Cramér's V；期望频数<5 时结果需谨慎。"
+      },
+      {
+        "id": "A6",
+        "method": "correlation",
+        "method_label": "相关分析",
+        "title": "变量间相关分析",
+        "variables": [
+          "前测成绩",
+          "后测成绩",
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长"
+        ],
+        "n": 176,
+        "statistics": {
+          "pairs": [
+            {
+              "x": "学习动机得分",
+              "y": "学习策略得分",
+              "n": 176,
+              "pearson_r": 0.3109144589640901,
+              "pearson_p": 2.6700402726753992e-05,
+              "pearson_ci95": [
+                0.1708519573333647,
+                0.4386603233077888
+              ],
+              "spearman_rho": 0.3089920645594514,
+              "spearman_p": 3.0113910029386433e-05
+            },
+            {
+              "x": "学习动机得分",
+              "y": "每周学习时长",
+              "n": 176,
+              "pearson_r": -0.10515844615847224,
+              "pearson_p": 0.16483338777386503,
+              "pearson_ci95": [
+                -0.24920216190576178,
+                0.0434372892271074
+              ],
+              "spearman_rho": -0.13539653628347975,
+              "spearman_p": 0.07318127564572098
+            },
+            {
+              "x": "学习动机得分",
+              "y": "前测成绩",
+              "n": 176,
+              "pearson_r": 0.43069414344744744,
+              "pearson_p": 2.422583679520434e-09,
+              "pearson_ci95": [
+                0.30201493714716915,
+                0.5439594731392297
+              ],
+              "spearman_rho": 0.44442130794314805,
+              "spearman_p": 6.456100066702001e-10
+            },
+            {
+              "x": "学习动机得分",
+              "y": "后测成绩",
+              "n": 176,
+              "pearson_r": 0.3499318101210027,
+              "pearson_p": 1.9294343301792554e-06,
+              "pearson_ci95": [
+                0.21303905790339542,
+                0.4733503459510654
+              ],
+              "spearman_rho": 0.3589201057451478,
+              "spearman_p": 9.99846076521382e-07
+            },
+            {
+              "x": "学习策略得分",
+              "y": "每周学习时长",
+              "n": 176,
+              "pearson_r": -0.13347193701831583,
+              "pearson_p": 0.07739614352785479,
+              "pearson_ci95": [
+                -0.27594399214695836,
+                0.014739126604298013
+              ],
+              "spearman_rho": -0.11103125146493353,
+              "spearman_p": 0.14236518981453594
+            },
+            {
+              "x": "学习策略得分",
+              "y": "前测成绩",
+              "n": 176,
+              "pearson_r": -0.0063915875921904475,
+              "pearson_p": 0.9329048579626397,
+              "pearson_ci95": [
+                -0.15416589878434522,
+                0.14166241272021168
+              ],
+              "spearman_rho": -0.010434687810554897,
+              "spearman_p": 0.8906758158602608
+            },
+            {
+              "x": "学习策略得分",
+              "y": "后测成绩",
+              "n": 176,
+              "pearson_r": -0.11880364255363944,
+              "pearson_p": 0.11631167222297578,
+              "pearson_ci95": [
+                -0.2621174038033175,
+                0.029637252429256602
+              ],
+              "spearman_rho": -0.10517933809063708,
+              "spearman_p": 0.16474902211398035
+            },
+            {
+              "x": "每周学习时长",
+              "y": "前测成绩",
+              "n": 176,
+              "pearson_r": 0.1484268600097495,
+              "pearson_p": 0.04930123810595891,
+              "pearson_ci95": [
+                0.0005181701714092854,
+                0.28998031836411076
+              ],
+              "spearman_rho": 0.13689098334593555,
+              "spearman_p": 0.07003847778380376
+            },
+            {
+              "x": "每周学习时长",
+              "y": "后测成绩",
+              "n": 176,
+              "pearson_r": 0.023192785780014713,
+              "pearson_p": 0.7599581633567805,
+              "pearson_ci95": [
+                -0.12515665287286165,
+                0.17052782607385783
+              ],
+              "spearman_rho": 0.038480465485660885,
+              "spearman_p": 0.6121188207956068
+            },
+            {
+              "x": "前测成绩",
+              "y": "后测成绩",
+              "n": 176,
+              "pearson_r": 0.7091727432016441,
+              "pearson_p": 3.2848543864109796e-28,
+              "pearson_ci95": [
+                0.6270285198421315,
+                0.775719185040844
+              ],
+              "spearman_rho": 0.6793496105963917,
+              "spearman_p": 3.6153974367178948e-25
+            }
+          ]
+        },
+        "tables": [
+          {
+            "number": 10,
+            "caption": "表 10  相关分析结果",
+            "columns": [
+              "变量对",
+              "N",
+              "Pearson r",
+              "p",
+              "Spearman ρ",
+              "p"
+            ],
+            "rows": [
+              [
+                "学习动机得分 – 学习策略得分",
+                "176",
+                "0.311",
+                "<0.001***",
+                "0.309",
+                "<0.001***"
+              ],
+              [
+                "学习动机得分 – 每周学习时长",
+                "176",
+                "-0.105",
+                "0.165",
+                "-0.135",
+                "0.073"
+              ],
+              [
+                "学习动机得分 – 前测成绩",
+                "176",
+                "0.431",
+                "<0.001***",
+                "0.444",
+                "<0.001***"
+              ],
+              [
+                "学习动机得分 – 后测成绩",
+                "176",
+                "0.35",
+                "<0.001***",
+                "0.359",
+                "<0.001***"
+              ],
+              [
+                "学习策略得分 – 每周学习时长",
+                "176",
+                "-0.133",
+                "0.077",
+                "-0.111",
+                "0.142"
+              ],
+              [
+                "学习策略得分 – 前测成绩",
+                "176",
+                "-0.006",
+                "0.933",
+                "-0.01",
+                "0.891"
+              ],
+              [
+                "学习策略得分 – 后测成绩",
+                "176",
+                "-0.119",
+                "0.116",
+                "-0.105",
+                "0.165"
+              ],
+              [
+                "每周学习时长 – 前测成绩",
+                "176",
+                "0.148",
+                "0.049*",
+                "0.137",
+                "0.070"
+              ],
+              [
+                "每周学习时长 – 后测成绩",
+                "176",
+                "0.023",
+                "0.760",
+                "0.038",
+                "0.612"
+              ],
+              [
+                "前测成绩 – 后测成绩",
+                "176",
+                "0.709",
+                "<0.001***",
+                "0.679",
+                "<0.001***"
+              ]
+            ],
+            "note": "注：*** p<0.001，** p<0.01，* p<0.05；括号内为标准误（如适用）。 Pearson 相关衡量线性关系，Spearman 相关基于秩次，对单调非线性关系更稳健。"
+          }
+        ],
+        "conclusion": "共检验 10 对变量，其中 5 对达到 p<0.05 的显著相关。最强相关为前测成绩与后测成绩（r=0.709，p<0.001***），方向为正相关。相关不等于因果，横断面数据无法排除混淆变量。",
+        "assumption_note": "",
+        "warnings": [],
+        "method_description": "Pearson 相关衡量线性相关，Spearman 相关基于秩次衡量单调相关；p 值由 t 近似检验给出。",
+        "plan_rationale": "Pearson 相关衡量线性相关，Spearman 相关基于秩次衡量单调相关；p 值由 t 近似检验给出。"
+      },
+      {
+        "id": "A7",
+        "method": "ols_multiple",
+        "method_label": "多元线性回归",
+        "title": "学习动机得分的多元线性回归",
+        "variables": [
+          "学习动机得分",
+          "学习策略得分",
+          "每周学习时长",
+          "前测成绩"
+        ],
+        "n": 176,
+        "statistics": {
+          "dependent": "学习动机得分",
+          "predictors": [
+            "学习策略得分",
+            "每周学习时长",
+            "前测成绩"
+          ],
+          "coefficients": [
+            {
+              "term": "(常量)",
+              "B": -1.0110619491058392,
+              "se": 0.5716587648399132,
+              "t": -1.7686459323141421,
+              "p": 0.07872550537382962,
+              "ci95": [
+                -2.1394318422961227,
+                0.11730794408444445
+              ],
+              "standardized_beta": null,
+              "vif": null,
+              "kind": "numeric"
+            },
+            {
+              "term": "学习策略得分",
+              "B": 0.29822484249969405,
+              "se": 0.06480424689624179,
+              "t": 4.601933619831775,
+              "p": 8.097846607119167e-06,
+              "ci95": [
+                0.17031083917103615,
+                0.42613884582835193
+              ],
+              "standardized_beta": 0.296083989869568,
+              "vif": 1.0183287881650616,
+              "kind": "numeric"
+            },
+            {
+              "term": "每周学习时长",
+              "B": -0.016622104913977094,
+              "se": 0.008144837256757511,
+              "t": -2.040814860995076,
+              "p": 0.04279765307484688,
+              "ci95": [
+                -0.0326988096034143,
+                -0.0005454002245398847
+              ],
+              "standardized_beta": -0.1327720507929224,
+              "vif": 1.0412259493999556,
+              "kind": "numeric"
+            },
+            {
+              "term": "前测成绩",
+              "B": 0.04642437767631826,
+              "se": 0.006618115544991655,
+              "t": 7.014742695365981,
+              "p": 5.063044406798644e-11,
+              "ci95": [
+                0.03336119594986571,
+                0.05948755940277081
+              ],
+              "standardized_beta": 0.4522935287995913,
+              "vif": 1.0227185416165474,
+              "kind": "numeric"
+            }
+          ],
+          "r2": 0.30081907004604713,
+          "adj_r2": 0.28862405382592005,
+          "f": 24.667377608695986,
+          "f_p": 2.518470008741346e-13,
+          "df_model": 3,
+          "df_resid": 172,
+          "se_estimate": 0.6307713602832715,
+          "n": 176,
+          "residual_normality": {
+            "W": 0.9939742416373963,
+            "p": 0.6904244769737229
+          },
+          "dummy_groups": []
+        },
+        "tables": [
+          {
+            "number": 11,
+            "caption": "表 11  回归模型摘要",
+            "columns": [
+              "指标",
+              "数值",
+              "指标",
+              "数值",
+              "指标",
+              "数值"
+            ],
+            "rows": [
+              [
+                "N",
+                "176",
+                "—",
+                "—",
+                "—",
+                "—"
+              ],
+              [
+                "R²",
+                "0.301",
+                "调整 R²",
+                "0.289",
+                "估计标准误",
+                "0.631"
+              ],
+              [
+                "F",
+                "24.667",
+                "df",
+                "3, 172",
+                "p",
+                "<0.001***"
+              ]
+            ],
+            "note": "注：调整 R² 考虑了预测变量个数；F 检验用于判断模型整体是否显著。"
+          },
+          {
+            "number": 12,
+            "caption": "表 12  回归系数估计",
+            "columns": [
+              "变量",
+              "B",
+              "标准误",
+              "t",
+              "p",
+              "95%CI",
+              "VIF"
+            ],
+            "rows": [
+              [
+                "学习策略得分",
+                "0.298",
+                "0.065",
+                "4.602",
+                "<0.001***",
+                "[0.17, 0.43]",
+                "1.02"
+              ],
+              [
+                "每周学习时长",
+                "-0.017",
+                "0.008",
+                "-2.041",
+                "0.043*",
+                "[-0.03, -5.45e-04]",
+                "1.04"
+              ],
+              [
+                "前测成绩",
+                "0.046",
+                "0.007",
+                "7.015",
+                "<0.001***",
+                "[0.03, 0.06]",
+                "1.02"
+              ]
+            ],
+            "note": "注：*** p<0.001，** p<0.01，* p<0.05；括号内为标准误（如适用）。 分类预测变量以首个水平为参照的哑变量进入模型；VIF>10 提示共线性。"
+          }
+        ],
+        "conclusion": "回归模型整体显著（F(3, 172)=24.667，p<0.001***），R²=0.301，调整 R²=0.289，可解释学习动机得分变异的约30.1%。显著预测变量：学习策略得分（B=0.298）；每周学习时长（B=-0.017）；前测成绩（B=0.046）。",
+        "assumption_note": "",
+        "warnings": [],
+        "method_description": "多元普通最小二乘回归，分类预测变量按哑变量处理（首水平为参照），报告偏回归系数、标准误、t、VIF、R²、调整 R² 与 F 检验。",
+        "plan_rationale": "多元普通最小二乘回归，分类预测变量按哑变量处理（首水平为参照），报告偏回归系数、标准误、t、VIF、R²、调整 R² 与 F 检验。"
+      }
+    ],
+    "summary": {
+      "title": "比较不同性别与专业的学习动机和成绩差异，并分析学习动机、学习策略与后测成绩的关系",
+      "n_analyses": 7,
+      "n_tables": 12,
+      "significant_findings": [
+        "Shapiro-Wilk 检验提示以下变量显著偏离正态：学习动机得分、每周学习时长、后测成绩，相关分析宜采用非参数方法。",
+        "前测成绩与后测成绩显著相关（r=0.709，p<0.001***）。",
+        "学习动机得分的多元线性回归整体显著（F(3, 172)=24.667，R²=0.301，p<0.001***）。"
+      ]
+    },
+    "report": {
+      "title": "比较不同性别与专业的学习动机和成绩差异，并分析学习动机、学习策略与后测成绩的关系",
+      "subtitle": "AI 智能数据分析 · 最小验证原型",
+      "organization": "",
+      "author": "",
+      "sections": [
+        "一、数据概况",
+        "二、分析方法",
+        "三、分析结果",
+        "四、结论与建议",
+        "五、研究局限",
+        "附录 A 变量字典",
+        "附录 B 可复现信息"
+      ]
+    },
+    "reproducibility": {
+      "input_sha256": "2fc26ee13a4cef9630504511a70ab7fe7239aa4a159146c3fcf54c625f9b4902",
+      "input_filename": "sample_questionnaire.csv",
+      "input_size_bytes": 16525,
+      "generated_at": "2026-12-13T03:41:14+00:00",
+      "tool_version": "0.1.0",
+      "schema_version": "mathhub.analysis.result/1.0",
+      "python_version": "3.12.16",
+      "numpy_version": "2.5.5",
+      "pandas_version": "2.3.3",
+      "random_seed": null,
+      "deterministic": true
+    },
+    "limitations": [
+      "本原型完全使用 Python（numpy/pandas），不依赖 scipy/statsmodels；分布函数与 Shapiro-Wilk 为自实现并经 scipy 交叉校验，但生产环境仍建议使用成熟统计库复核关键结论。",
+      "未实现探索性因子分析（EFA）、验证性因子分析、中介/调节效应、多层模型、生存分析等高级方法；信效度仅覆盖 Cronbach's α、KMO 与 Bartlett。",
+      "仅支持单个数据表（CSV 或 XLSX 的单个工作表），不支持多表关联、合并多份问卷或复杂抽样设计。",
+      "差异检验未做事后多重比较（如 Tukey HSD/LSD），多组比较结论需另行校正 α；相关与回归未做 FDR/多重检验校正。",
+      "缺失值采用分析内可用样本（listwise/pairwise）处理，未做多重插补；缺失机制若为非随机缺失，结果可能有偏。",
+      "横断面观察数据只能说明关联，不能据此推断因果关系；回归结果依赖模型设定与变量选择。",
+      "报告文字由确定性模板生成，LLM 接入后必须人工复核，且不得修改任何统计数值。",
+      "样本量较小时（每组 N<30）检验功效有限，p 值接近 0.05 的结论应谨慎解释。",
+      "有效样本 N=176，样本来自单一数据集，外推需谨慎。"
+    ],
+    "interpretation": "本研究共分析了176个有效样本，涉及21个变量。描述统计与频数分析显示，样本结构均衡，未发现极端类别。然而，学习动机得分、每周学习时长和后测成绩显著偏离正态分布，建议采用非参数检验方法进行相关分析。前测成绩与后测成绩之间存在显著正相关（r=0.709，p<0.001***），但相关性并不意味着因果关系，且横断面数据无法排除其他潜在混淆变量的影响。多元线性回归分析表明，学习动机得分与学习策略得分、每周学习时长和前测成绩显著相关（F(3, 172)=24.667，p<0.001***，R²=0.301），可解释学习动机得分变异的约30.1%。\n\n以上解读由 AI 生成，仅供参考，需人工核对",
+    "interpretation_error": null,
+    "model": "qwen2.5:7b"
+  },
+  "interpretation": "本研究共分析了176个有效样本，涉及21个变量。描述统计与频数分析显示，样本结构均衡，未发现极端类别。然而，学习动机得分、每周学习时长和后测成绩显著偏离正态分布，建议采用非参数检验方法进行相关分析。前测成绩与后测成绩之间存在显著正相关（r=0.709，p<0.001***），但相关性并不意味着因果关系，且横断面数据无法排除其他潜在混淆变量的影响。多元线性回归分析表明，学习动机得分与学习策略得分、每周学习时长和前测成绩显著相关（F(3, 172)=24.667，p<0.001***，R²=0.301），可解释学习动机得分变异的约30.1%。\n\n以上解读由 AI 生成，仅供参考，需人工核对",
+  "modelName": "qwen2.5:7b",
+  "warnings": [
+    "变量 '学习动机得分' 显著偏离正态（p=0.010*）。",
+    "变量 '每周学习时长' 显著偏离正态（p<0.001***）。",
+    "变量 '后测成绩' 显著偏离正态（p<0.001***）。"
+  ],
+  "durationMs": 51792,
+  "createdAt": "2026-12-13T03:41:14Z",
+  "finishedAt": "2026-12-13T03:42:06Z",
+  "errorCode": null,
+  "errorMessage": null
+}

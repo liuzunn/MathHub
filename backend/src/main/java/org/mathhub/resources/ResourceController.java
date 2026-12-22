@@ -84,6 +84,12 @@ public class ResourceController {
      * Serves a browser-renderable copy of the resource for the in-page preview dialog.
      * Non-renderable formats answer 415 so the caller can point at the download instead.
      */
+    @GetMapping("/resources/{resourceId}/text")
+    @PreAuthorize("@resourceAuthorization.canRead(authentication,#p0)")
+    public ResourceService.TextPreviewView textPreview(@PathVariable long resourceId) {
+        return service.previewText(resourceId);
+    }
+
     @GetMapping("/resources/{resourceId}/preview")
     @PreAuthorize("@resourceAuthorization.canRead(authentication,#p0)")
     public ResponseEntity<FileSystemResource> preview(@PathVariable long resourceId) {

@@ -1,0 +1,41 @@
+mysql.exe : mysql: [Warning] Using a password on the command line interface can be insecure.
+所在位置 行:1 字符: 376
++ ... rt.docx' }; & '<MYSQL_HOME>\bin\mysql.exe' '- ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (mysql: [Warning...an be insecure.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+Tables_in_mathhub
+analysis_datasets
+analysis_runs
+audit_logs
+chat_messages
+chat_sessions
+competition_items
+competitions
+course_members
+courses
+flyway_schema_history
+ingestion_jobs
+knowledge_edges
+knowledge_nodes
+message_citations
+message_feedback
+node_resource_links
+resource_chunks
+resources
+roles
+tools
+user_roles
+users
+id	title	status	row_count	column_count	sha256
+1	acceptance-sample	ready	176	21	2fc26ee13a4cef9630504511a70ab7fe7239aa4a159146c3fcf54c625f9b4902
+2	UI 上传验收样例	ready	176	21	2fc26ee13a4cef9630504511a70ab7fe7239aa4a159146c3fcf54c625f9b4902
+id	dataset_id	status	model_name	duration_ms	finished_at
+1	1	succeeded	qwen2.5:7b	47495	2026-12-12 02:11:12
+2	1	succeeded	qwen2.5:7b	8156	2026-12-12 02:12:02
+id	actor_id	action	target_type	target_id	created_at
+1	1	analysis.dataset.uploaded	analysis_dataset	1	2026-12-12 10:10:19
+2	1	analysis.run.created	analysis_run	1	2026-12-12 10:11:12
+3	1	analysis.run.created	analysis_run	2	2026-12-12 10:12:02
+4	1	analysis.dataset.uploaded	analysis_dataset	2	2026-12-12 10:12:03

@@ -57,6 +57,7 @@ async function logout() {
       <RouterLink to="/">首页</RouterLink>
       <RouterLink to="/courses">课程</RouterLink>
       <RouterLink to="/graph">知识图谱</RouterLink>
+      <RouterLink v-if="me" to="/analysis">数据分析</RouterLink>
       <RouterLink v-if="role === 'student'" to="/student/assistant">AI 助手</RouterLink>
       <template v-if="role === 'teacher'">
         <RouterLink to="/teacher/resources">资源管理</RouterLink>

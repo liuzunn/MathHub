@@ -95,6 +95,16 @@ public class ResourceService {
         try { return jdbc.queryForObject("SELECT id,course_id,uploader_id,title,resource_type,mime_type,size_bytes,visibility,status,checksum,created_at FROM resources WHERE id=?", (r,n)->map(r), id); }
         catch (EmptyResultDataAccessException e) { throw new ResponseStatusException(NOT_FOUND, "资源不存在。"); }
     }
+    public TextPreviewView previewText(long id) {
+        ResourceView resource = get(id);
+        List<TextChunkView> chunks = jdbc.query("""
+                SELECT locator_type, locator_value, text_content
+                FROM resource_chunks WHERE resource_id=? ORDER BY id
+                """, (r, n) -> new TextChunkView(r.getString("locator_type"), r.getString("locator_value"), r.getString("text_content")), id);
+        if (chunks.isEmpty()) throw new ResponseStatusException(NOT_FOUND, "资料还没有可预览的文本，请下载原文件或稍后重试。");
+        return new TextPreviewView(resource.id(), resource.title(), resource.mimeType(), chunks);
+    }
+
     public Path file(long id) {
         ResourceView resource = get(id);
         try { return storage.resolve(jdbc.queryForObject("SELECT storage_key FROM resources WHERE id=?", String.class, id)); }
@@ -227,5 +237,7 @@ public class ResourceService {
     }
     private ResourceView map(java.sql.ResultSet r) throws java.sql.SQLException { return new ResourceView(r.getLong("id"),r.getLong("course_id"),r.getLong("uploader_id"),r.getString("title"),r.getString("resource_type"),r.getString("mime_type"),r.getLong("size_bytes"),r.getString("visibility"),r.getString("status"),r.getString("checksum"),r.getTimestamp("created_at").toInstant().toString()); }
     public record ResourceView(long id,long courseId,long uploaderId,String title,String resourceType,String mimeType,long sizeBytes,String visibility,String status,String checksum,String createdAt) {}
+    public record TextChunkView(String locatorType,String locatorValue,String text){}
+    public record TextPreviewView(long id,String title,String mimeType,List<TextChunkView> chunks){}
     public record IngestionJobView(long resourceId,String status,int attempts,String errorCode,String startedAt,String finishedAt) {}
 }

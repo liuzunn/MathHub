@@ -421,3 +421,18 @@ SELECT COUNT(*) FROM ... WHERE <同一鉴权 + 过滤>;
 - legacy 调用计数需要实现，否则 D5 闸门缺少证据；B1 可先落日志，B2 决定指标形态。
 - 竞赛条目 year IS NULL 的排序依赖 MySQL 默认（DESC 时 NULL 最后）；若未来接入其它数据库需显式 NULLS LAST。
 - 首页/仪表盘对 /courses 的调用可能只需要少量数据，B2 迁移时应评估 “size=100 + 前端切片” 是否合适，必要时另立 summary 端点。
+
+## 14. Phase 12 数据分析端点（2026-12-01）
+
+适用范围：`GET /api/v1/analysis/datasets`、`GET /api/v1/analysis/datasets/{id}/runs`。
+
+| 项 | 规则 |
+|---|---|
+| 响应 | 仅 envelope：`{items,total,page,size}`；**不提供 legacy 数组模式** |
+| 参数 | `page` 从 0 开始，默认 0；`size` 默认 20、范围 1–100；非数字/越界 400 |
+| 排序 | 稳定排序 `created_at DESC, id DESC`；`total` 为过滤条件下总数 |
+| 过滤 | datasets 支持 `courseId`；只返回当前用户有权数据集（uploader ∨ admin ∨ 课程可读） |
+| 调用方 | `frontend/src/pages/AnalysisPage.vue`；随本端点实现一起迁移 |
+| 测试 | 默认页、自定义页、上限、非法参数、空页、total 正确、双页不重复不遗漏 |
+
+> 本端点不属于 B1/B2 的 legacy 兼容窗口，无兼容分支；未来移除 legacy 不影响本节。

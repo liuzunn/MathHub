@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
-import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
+import type { PreviewTarget } from '../components/resourcePreview'
 import { usePagination, type PageEnvelope } from '../composables/usePagination'
 import { pageItems, pageQuery } from '../api/pagination'
 
@@ -245,7 +245,7 @@ watch(() => route.params.slug, load, { immediate: true })
               </div>
               <div class="catalogue-actions">
                 <button
-                  v-if="item.resourceId && isPreviewable(item.mimeType)"
+                  v-if="item.resourceId"
                   type="button"
                   class="link-action"
                   @click="preview(item)"

@@ -1,0 +1,11 @@
+Phase 12 acceptance report
+timestamp: 2026-12-13 12:07:00
+api_url: http://127.0.0.1:8081
+web_url: http://127.0.0.1:8081
+catalog_exit: 0
+course_import_exit: 0
+analysis_api_exit: 0
+analysis_ui_exit: 0
+feature_ui_exit: 0
+result: PASS
+evidence: docs/analysis/acceptance/docker-latest

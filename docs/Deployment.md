@@ -11,7 +11,7 @@ flowchart LR
     U["浏览器<br/>http://localhost:8081"] --> W["web 容器<br/>Nginx :80"]
     W -->|"静态资源 (Vue 3 构建产物)"| S["/usr/share/nginx/html"]
     W -->|"/api/* 反向代理"| B["backend 容器<br/>Spring Boot :8080"]
-    B --> DB[("MySQL 8.4<br/>mathhub-prod-mysql")]
+    B --> DB[("MySQL 8.4<br/>mathhub-prod-mysql-1")]
     B -->|"HTTP 内网调用 + X-MathHub-Internal-Key"| A["ai-service 容器<br/>FastAPI :8000"]
     A --> CH[("Chroma 向量库<br/>mathhub-prod_ai-data")]
     B --> UP[("上传文件<br/>mathhub-prod_uploads")]
@@ -29,12 +29,12 @@ flowchart LR
 
 | 组件 | 服务名（Compose） | 容器名 | 对外端口 | 数据卷与容器内路径 |
 |---|---|---|---|---|
-| Web / Nginx | web | mathhub-prod-web | 8081 → 80 | 无（静态文件在镜像内） |
-| 业务 API | backend | mathhub-prod-backend | 不发布（内网 8080） | mathhub-prod_uploads → /data/uploads |
-| MySQL | mysql | mathhub-prod-mysql | 不发布（内网 3306） | mathhub-prod_mysql-data → /var/lib/mysql |
-| AI 服务 | ai-service | mathhub-prod-ai-service | 不发布（内网 8000） | mathhub-prod_ai-data → /data（Chroma 在 /data/chroma） |
+| Web / Nginx | web | mathhub-prod-web-1 | 8081 → 80 | 无（静态文件在镜像内） |
+| 业务 API | backend | mathhub-prod-backend-1 | 不发布（内网 8080） | mathhub-prod_uploads → /data/uploads |
+| MySQL | mysql | mathhub-prod-mysql-1 | 不发布（内网 3306） | mathhub-prod_mysql-data → /var/lib/mysql |
+| AI 服务 | ai-service | mathhub-prod-ai-service-1 | 不发布（内网 8000） | mathhub-prod_ai-data → /data（Chroma 在 /data/chroma） |
 
-Compose 文件：仓库根 `docker-compose.prod.yml`，顶层 `name: mathhub-prod`。因此容器名统一是 mathhub-prod-*，卷名统一是 mathhub-prod_*；如果修改了顶层 name，备份脚本的 -Project 参数也要同步修改。
+Compose 文件：仓库根 `docker-compose.prod.yml`，顶层 `name: mathhub-prod`。容器名由 Compose 项目名自动生成：默认项目下为 `mathhub-prod-<service>-1`；卷名仍为 `mathhub-prod_*`。当前验收栈使用 `-p mathhub-accept`，容器名为 `mathhub-accept-<service>-1`，请以 `docker compose ... ps` 为准；如果修改了项目名，备份脚本的 -Project 参数也要同步修改。
 
 ## 2. 前提条件
 
@@ -126,7 +126,7 @@ docker compose -f docker-compose.prod.yml ps
 
 预期结果：
 
-- 四个容器 mathhub-prod-mysql / mathhub-prod-ai-service / mathhub-prod-backend / mathhub-prod-web 均为 running。
+- 四个容器 mathhub-prod-mysql-1 / mathhub-prod-ai-service-1 / mathhub-prod-backend-1 / mathhub-prod-web-1 均为 running。
 - mysql 的健康检查通过后 backend 才启动（compose 已配置 depends_on: service_healthy）。
 - 访问 http://localhost:8081 能看到登录页；访问 http://localhost:8081/api/v1/health 返回包含 "status":"ok" 的 JSON。
 - 首次登录使用 AUTH_BOOTSTRAP_ADMIN_* 配置的账号；登录成功后按第 3 节关闭引导开关。
@@ -153,7 +153,7 @@ docker compose -f docker-compose.prod.yml down -v
 | AI 服务 | 不对外 | 仅 backend 经内网 http://ai-service:8000 调用 |
 | MySQL | 不对外 | 仅 backend 经内网 mysql:3306 连接 |
 
-验证端口暴露面（答辩时可演示）：`docker compose -f docker-compose.prod.yml ps` 的 PORTS 列中，只有 mathhub-prod-web 出现 8081；其余三个容器不应出现宿主机端口映射。
+验证端口暴露面（答辩时可演示）：`docker compose -f docker-compose.prod.yml ps` 的 PORTS 列中，只有 mathhub-prod-web-1 出现 8081；其余三个容器不应出现宿主机端口映射。
 
 ## 6. 日常运维命令
 
@@ -170,7 +170,7 @@ docker compose -f docker-compose.prod.yml down -v
 | 停止并保留数据 | `docker compose -f docker-compose.prod.yml down` |
 | 启动 | `docker compose -f docker-compose.prod.yml up -d` |
 | 重新构建并启动 | `docker compose -f docker-compose.prod.yml up -d --build` |
-| 进入 MySQL 排查（本机） | `docker exec -it mathhub-prod-mysql mysql -u root -p` |
+| 进入 MySQL 排查（本机） | `docker exec -it mathhub-prod-mysql-1 mysql -u root -p` |
 | 资源占用 | `docker stats --no-stream` |
 | 磁盘占用 | `docker system df` |
 
@@ -351,7 +351,7 @@ docker compose -f docker-compose.prod.yml logs --tail=100 backend ai-service
 - 后端业务代码不输出密码、会话 Cookie 与 AI_INTERNAL_KEY；排查问题时不要临时打开打印请求体的 DEBUG 日志，也不要把 .env 内容贴进日志或工单。
 - 聊天问题会写入 chat_messages（属预期设计，用于会话历史与引用核对）；用户数据仅本人与管理员可见。提醒使用者不要输入身份证号、银行卡等无关敏感信息。
 - 日志轮转：`docker-compose.prod.yml` 为四个服务统一设置 Docker `json-file` 驱动，`max-size=20m`、`max-file=5`，单容器最多约 100 MB；Nginx 的 access/error 日志改为写 stdout/stderr，由 Docker 统一轮转，不再在容器内无限增长。
-- 查看：`docker compose -f docker-compose.prod.yml logs --tail=100 backend web`；确认轮转生效：`docker inspect mathhub-prod-web --format '{{json .HostConfig.LogConfig}}'`。
+- 查看：`docker compose -f docker-compose.prod.yml logs --tail=100 backend web`；确认轮转生效：`docker inspect mathhub-prod-web-1 --format '{{json .HostConfig.LogConfig}}'`。
 - 分页兼容指标：`mathhub.pagination.legacy`（Micrometer Counter，tag `endpoint`）由后端记录，Nginx 已代理 `/actuator/`；仅 `ROLE_ADMIN` 可读。管理员登录后访问 `/actuator/metrics/mathhub.pagination.legacy` 可看到 COUNT 与端点标签，作为 D5 移除兼容分支的依据。
 
 ### 9.2 隐私与数据
@@ -558,10 +558,10 @@ curl http://127.0.0.1:11434/api/tags
   "hostTimeZone": "China Standard Time",
   "git": { "commit": "<40 位提交号>", "branch": "master", "dirty": false },
   "containers": {
-    "mathhub-prod-mysql": { "status": "running", "health": "healthy" },
-    "mathhub-prod-ai-service": { "status": "running", "health": "none" },
-    "mathhub-prod-backend": { "status": "running", "health": "none" },
-    "mathhub-prod-web": { "status": "running", "health": "none" }
+    "mathhub-prod-mysql-1": { "status": "running", "health": "healthy" },
+    "mathhub-prod-ai-service-1": { "status": "running", "health": "healthy" },
+    "mathhub-prod-backend-1": { "status": "running", "health": "healthy" },
+    "mathhub-prod-web-1": { "status": "running", "health": "healthy" }
   },
   "volumes": {
     "mysqlData": "mathhub-prod_mysql-data",

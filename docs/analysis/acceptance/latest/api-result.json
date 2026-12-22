@@ -1,0 +1,143 @@
+{
+  "timestamp": "2026-12-12T10:19:56",
+  "api": "http://127.0.0.1:8080",
+  "web": "http://127.0.0.1:5173",
+  "checks": [
+    {
+      "name": "backend health",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "admin login",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "dataset upload",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "dataset ready",
+      "ok": true,
+      "detail": "ready"
+    },
+    {
+      "name": "dataset 176 rows",
+      "ok": true,
+      "detail": "176"
+    },
+    {
+      "name": "dataset 21 columns",
+      "ok": true,
+      "detail": "21"
+    },
+    {
+      "name": "dataset sha256",
+      "ok": true,
+      "detail": "2fc26ee13a4cef96"
+    },
+    {
+      "name": "analysis run 200",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "run succeeded",
+      "ok": true,
+      "detail": "succeeded"
+    },
+    {
+      "name": "run has interpretation",
+      "ok": true,
+      "detail": "312 chars"
+    },
+    {
+      "name": "run model qwen2.5:7b",
+      "ok": true,
+      "detail": "qwen2.5:7b"
+    },
+    {
+      "name": "run tables >= 6",
+      "ok": true,
+      "detail": "12"
+    },
+    {
+      "name": "run duration recorded",
+      "ok": true,
+      "detail": "8423 ms"
+    },
+    {
+      "name": "run under 180s",
+      "ok": true,
+      "detail": "8.5 s"
+    },
+    {
+      "name": "history contains run",
+      "ok": true,
+      "detail": "total=1"
+    },
+    {
+      "name": "report 200 docx",
+      "ok": true,
+      "detail": "50384 B"
+    },
+    {
+      "name": "report has tables",
+      "ok": true,
+      "detail": "14"
+    },
+    {
+      "name": "report has AI section",
+      "ok": true,
+      "detail": "found"
+    },
+    {
+      "name": "methods catalog",
+      "ok": true,
+      "detail": "13"
+    },
+    {
+      "name": "csrf missing 403",
+      "ok": true,
+      "detail": "403"
+    },
+    {
+      "name": "invalid file type 415",
+      "ok": true,
+      "detail": "415"
+    },
+    {
+      "name": "anonymous 401",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "student login",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "student denied dataset",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "student denied run",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "student denied report",
+      "ok": true,
+      "detail": "404"
+    },
+    {
+      "name": "student denied download",
+      "ok": true,
+      "detail": "404"
+    }
+  ],
+  "passed": true
+}

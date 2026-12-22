@@ -1,0 +1,225 @@
+{
+  "timestamp": "2026-12-13T12:07:09",
+  "courseId": 1,
+  "resources": [
+    {
+      "file": "SPSS问卷数据分析流程.docx",
+      "id": 1,
+      "status": "published",
+      "reused": true
+    },
+    {
+      "file": "数学建模论文写作规范.pptx",
+      "id": 2,
+      "status": "published",
+      "reused": true
+    },
+    {
+      "file": "线性规划建模与灵敏度分析.docx",
+      "id": 3,
+      "status": "published",
+      "reused": true
+    }
+  ],
+  "answers": [
+    {
+      "question": "线性规划建模的一般步骤是什么？",
+      "answer": "线性规划建模的一般步骤如下：\n\n1. 明确问题目标，判断是最大化收益还是最小化成本。[资料 4]\n2. 建立目标函数，将问题的目标转化为数学表达式。[资料 3]\n3. 确定决策变量，明确模型中需要优化的变量。[资料 3]\n4. 建立约束条件，将问题的限制条件转化为数学表达式。[资料 3]\n5. 标准化模型，确保模型符合线性规划的标准形要求，即目标函数最大化、约束全部为等式、右端项非负、变量非负。可以通过引入松弛变量处理小于等于约束，通过减去剩余变量并引入人工变量处理大于等于约束。[资料 5]\n6. 应用单纯形法或其他线性规划求解方法，从一个基本可行解出发，沿可行域的顶点迭代，直到检验数满足最优性条件。[资料 5]\n\n以上步骤可以帮助构建完整的线性规划模型。[资料 3]",
+      "citations": [
+        {
+          "ordinal": 1,
+          "resourceId": 1,
+          "title": "SPSS问卷数据分析流程",
+          "locatorType": "paragraph",
+          "locatorValue": "3",
+          "excerpt": "一、数据准备"
+        },
+        {
+          "ordinal": 2,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "3",
+          "excerpt": "一、线性规划模型的三要素"
+        },
+        {
+          "ordinal": 3,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "5",
+          "excerpt": "二、建模步骤"
+        },
+        {
+          "ordinal": 4,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "6",
+          "excerpt": "1. 明确问题目标，判断是最大化收益还是最小化成本。"
+        },
+        {
+          "ordinal": 5,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "13",
+          "excerpt": "线性规划的标准形要求目标函数最大化、约束全部为等式、右端项非负、变量非负。可以通过引入松弛变量把小于等于约束化为等式，通过减去剩余变量并引入人工变量处理大于等于约束。单纯形法从一个基本可行解出发，沿可行域的顶点迭代，直到检验数满足最优性条件。"
+        }
+      ],
+      "refused": false
+    },
+    {
+      "question": "数学建模论文摘要应该包含哪些内容？",
+      "answer": "根据提供的资料，数学建模论文摘要应包含研究的主要内容、方法、结论等关键信息。[资料 1] 提到摘要是整个论文的概括，但没有具体列出摘要应包含的具体内容。摘要通常需要简明扼要地介绍研究背景、解决的问题、所用方法、主要结论或结果。建议查阅更具体的摘要编写指南或模板以获取详细信息。[资料 1]",
+      "citations": [
+        {
+          "ordinal": 1,
+          "resourceId": 2,
+          "title": "数学建模论文写作规范",
+          "locatorType": "slide",
+          "locatorValue": "1",
+          "excerpt": "数学建模论文写作规范\n从摘要到参考文献的完整结构 · 课程资料"
+        },
+        {
+          "ordinal": 2,
+          "resourceId": 2,
+          "title": "数学建模论文写作规范",
+          "locatorType": "slide",
+          "locatorValue": "2",
+          "excerpt": "一、论文整体结构\n标题、摘要、关键词；问题重述；模型假设；符号说明；模型建立与求解；结果分析与检验；模型评价与推广；参考文献；附录。"
+        },
+        {
+          "ordinal": 3,
+          "resourceId": 2,
+          "title": "数学建模论文写作规范",
+          "locatorType": "slide",
+          "locatorValue": "6",
+          "excerpt": "五、格式与学术规范\n统一字体、行距、图表编号与引用格式；图表要有标题与来源说明；参考文献只列真实引用过的文献；AI 辅助写作需在文末披露使用范围。"
+        },
+        {
+          "ordinal": 4,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "15",
+          "excerpt": "灵敏度分析研究参数变化对最优解和最优目标值的影响，常用内容包括：目标函数系数变化范围、约束右端项变化范围、影子价格、约束系数变化以及新增变量或约束的影响。影子价格表示右端项每增加一个单位时最优目标值的边际变化，是资源定价与决策解释的重要依据。"
+        },
+        {
+          "ordinal": 5,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "16",
+          "excerpt": "在论文中报告灵敏度分析时，应给出参数变化区间、最优解是否改变、目标值变化方向，并结合实际背景解释其管理含义，而不能只罗列计算表。"
+        }
+      ],
+      "refused": false
+    },
+    {
+      "question": "SPSS 问卷数据分析中，信度和效度如何检验？",
+      "answer": "根据现有资料，信度和效度的检验方法未明确说明。建议补充关于信度和效度具体检验方法的资料。[资料 2] 提到“二、信度与效度”，但未提供具体内容。",
+      "citations": [
+        {
+          "ordinal": 1,
+          "resourceId": 1,
+          "title": "SPSS问卷数据分析流程",
+          "locatorType": "paragraph",
+          "locatorValue": "1",
+          "excerpt": "SPSS 问卷数据分析流程与报告规范"
+        },
+        {
+          "ordinal": 2,
+          "resourceId": 1,
+          "title": "SPSS问卷数据分析流程",
+          "locatorType": "paragraph",
+          "locatorValue": "5",
+          "excerpt": "二、信度与效度"
+        },
+        {
+          "ordinal": 3,
+          "resourceId": 3,
+          "title": "线性规划建模与灵敏度分析",
+          "locatorType": "paragraph",
+          "locatorValue": "1",
+          "excerpt": "线性规划建模与灵敏度分析"
+        },
+        {
+          "ordinal": 4,
+          "resourceId": 1,
+          "title": "SPSS问卷数据分析流程",
+          "locatorType": "paragraph",
+          "locatorValue": "10",
+          "excerpt": "统计结果使用三线表呈现：顶线、表头线、底线，无竖线。表题放在表格上方，表注说明显著性水平、样本量与缺失处理。正文先说明方法选择依据与假设检查，再报告统计量、p 值和效应量，最后给出不超过数据支持范围的结论。"
+        },
+        {
+          "ordinal": 5,
+          "resourceId": 1,
+          "title": "SPSS问卷数据分析流程",
+          "locatorType": "paragraph",
+          "locatorValue": "7",
+          "excerpt": "三、差异检验与相关回归"
+        }
+      ],
+      "refused": false
+    }
+  ],
+  "checks": [
+    {
+      "name": "admin login",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "student available",
+      "ok": true,
+      "detail": "student01"
+    },
+    {
+      "name": "course available",
+      "ok": true,
+      "detail": "id=1"
+    },
+    {
+      "name": "reuse SPSS问卷数据分析流程.docx",
+      "ok": true,
+      "detail": "id=1"
+    },
+    {
+      "name": "reuse 数学建模论文写作规范.pptx",
+      "ok": true,
+      "detail": "id=2"
+    },
+    {
+      "name": "reuse 线性规划建模与灵敏度分析.docx",
+      "ok": true,
+      "detail": "id=3"
+    },
+    {
+      "name": "student course member",
+      "ok": true,
+      "detail": "409"
+    },
+    {
+      "name": "chat session",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "AI answer: 线性规划建模的一般步骤是什么？",
+      "ok": true,
+      "detail": "citations=5 keywords=['决策变量', '目标函数', '约束'] len=338"
+    },
+    {
+      "name": "AI answer: 数学建模论文摘要应该包含哪些内容？",
+      "ok": true,
+      "detail": "citations=5 keywords=['摘要', '问题', '方法', '结果'] len=144"
+    },
+    {
+      "name": "AI answer: SPSS 问卷数据分析中，信度和效度如何检验？",
+      "ok": true,
+      "detail": "citations=5 keywords=['信度', '效度'] len=72"
+    }
+  ],
+  "passed": true
+}

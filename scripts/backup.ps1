@@ -17,7 +17,7 @@
     备份根目录，默认 <仓库根>\backups；相对路径按仓库根解析。
 .PARAMETER Project
     Compose 项目名（docker-compose.prod.yml 顶层 name），默认 mathhub-prod。
-    容器名：<Project>-mysql、<Project>-ai-service、<Project>-backend、<Project>-web。
+    容器名：由 Compose 项目名 + 服务名动态解析（如 mathhub-prod-mysql-1），不再依赖固定 container_name。
     卷名：<Project>_mysql-data、<Project>_ai-data、<Project>_uploads。
 .EXAMPLE
     .\scripts\backup.ps1
@@ -164,6 +164,19 @@ function Get-ContainerState {
     return ([string]$output).Trim()
 }
 
+function Resolve-ComposeContainerId {
+    # Compose no longer pins container_name: resolve the service container by labels,
+    # falling back to the standard <project>-<service>-1 name for older Compose versions.
+    param([Parameter(Mandatory = $true)][string]$Project, [Parameter(Mandatory = $true)][string]$Service)
+    $output = Invoke-QuietCommand -FilePath "docker" -Arguments @(
+        "ps", "--filter", "label=com.docker.compose.project=$Project",
+        "--filter", "label=com.docker.compose.service=$Service", "--format", "{{.ID}}")
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(([string]$output))) {
+        return (([string]$output) -split "`n")[0].Trim()
+    }
+    return "$Project-$Service-1"
+}
+
 function Assert-VolumeExists {
     param([Parameter(Mandatory = $true)][string]$VolumeName)
     $null = Invoke-QuietCommand -FilePath "docker" -Arguments @("volume", "inspect", $VolumeName)
@@ -227,7 +240,7 @@ if ([string]::IsNullOrWhiteSpace($Project)) {
 
 Assert-DockerEngine
 
-$mysqlContainer = "$Project-mysql"
+$mysqlContainer = Resolve-ComposeContainerId -Project $Project -Service "mysql"
 $mysqlState = Get-ContainerState -Name $mysqlContainer
 if (-not $mysqlState.StartsWith("running")) {
     Fail "MySQL 容器 $mysqlContainer 未运行（当前状态：$mysqlState）。请先执行 docker compose -f docker-compose.prod.yml up -d。"
@@ -241,11 +254,17 @@ Assert-VolumeExists -VolumeName $aiDataVolume
 $dotEnvPath = Join-Path $script:RepoRoot ".env"
 $rootPassword = Get-RequiredSecret -Name "MYSQL_ROOT_PASSWORD" -DotEnvPath $dotEnvPath
 
-# manifest 中记录四个容器的状态（容器名由 compose 顶层 name + 服务名组成）
-$containerNames = @($mysqlContainer, "$Project-ai-service", "$Project-backend", "$Project-web")
+# manifest 中记录四个容器的状态（Compose 项目名 + 服务；兼容无固定 container_name 的配置）
 $containerStates = [ordered]@{}
-foreach ($containerName in $containerNames) {
-    $rawState = Get-ContainerState -Name $containerName
+foreach ($service in @("mysql", "ai-service", "backend", "web")) {
+    $containerId = Resolve-ComposeContainerId -Project $Project -Service $service
+    $containerName = (Invoke-QuietCommand -FilePath "docker" -Arguments @("inspect", "--format", "{{.Name}}", $containerId))
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(([string]$containerName))) {
+        $containerName = "$Project-$service-1"
+    } else {
+        $containerName = ([string]$containerName).Trim().TrimStart("/")
+    }
+    $rawState = Get-ContainerState -Name $containerId
     $parts = $rawState.Split("|")
     $health = "none"
     if ($parts.Count -gt 1) {

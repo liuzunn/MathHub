@@ -245,3 +245,13 @@ const visibleCompetitions = computed(() => competitions.value.filter((item) =>
     <footer><a class="brand footer-brand" href="#top"><span class="brand-mark">M<span>.</span></span><span>MathHub</span></a><span>让每一次建模探索，都有迹可循。</span><span>© 2026 MathHub</span></footer>
   </div>
 </template>
+<style scoped>
+.latest-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:18px}
+.latest-card{display:flex;flex-direction:column;gap:9px;min-height:132px;padding:16px 17px;border:1px solid var(--mh-line,#e7eaf2);border-radius:var(--mh-radius-md,14px);background:var(--mh-surface,#fff);color:var(--mh-ink,#17213d);text-decoration:none;box-shadow:0 1px 2px rgb(20 32 64 / 4%);transition:border-color var(--mh-motion-fast,180ms),box-shadow var(--mh-motion-fast,180ms),transform var(--mh-motion-fast,180ms)}
+.latest-card:hover{border-color:var(--mh-accent,#6d64c8);box-shadow:0 12px 26px rgb(26 42 87 / 10%);transform:translateY(-2px)}
+.latest-type{align-self:flex-start;padding:3px 8px;border-radius:6px;background:var(--mh-accent-soft,#f1efff);color:var(--mh-accent-ink,#5e56bb);font-size:10px;font-weight:700;letter-spacing:.08em}
+.latest-card strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:15px;line-height:1.45;color:var(--mh-ink,#17213d)}
+.latest-card small{display:block;margin-top:auto;color:var(--mh-muted,#78839e);font-size:11px;line-height:1.5}
+.latest-arrow{font-size:12px;font-weight:600;color:var(--mh-accent,#6d64c8)}
+@media(max-width:640px){.latest-grid{grid-template-columns:1fr;gap:10px}.latest-card{min-height:0}}
+</style>

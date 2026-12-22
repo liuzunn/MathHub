@@ -1,0 +1,52 @@
+{
+  "timestamp": "2026-12-13T04:07:17.621Z",
+  "web": "http://127.0.0.1:8081",
+  "checks": [
+    {
+      "name": "admin UI login",
+      "ok": true,
+      "detail": "http://127.0.0.1:8081/admin"
+    },
+    {
+      "name": "analysis route visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dataset list",
+      "ok": true,
+      "detail": "7"
+    },
+    {
+      "name": "run history visible",
+      "ok": true,
+      "detail": "datasets=7"
+    },
+    {
+      "name": "result tables render",
+      "ok": true,
+      "detail": "12"
+    },
+    {
+      "name": "AI interpretation renders",
+      "ok": true,
+      "detail": "350 chars"
+    },
+    {
+      "name": "AI disclaimer renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "UI export report",
+      "ok": true,
+      "detail": "分析报告-验收-20261213-120709-20261213.docx"
+    },
+    {
+      "name": "no browser console errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

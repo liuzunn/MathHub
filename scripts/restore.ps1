@@ -129,6 +129,19 @@ function Get-ContainerState {
     return ([string]$output).Trim()
 }
 
+function Resolve-ComposeContainerId {
+    # Compose no longer pins container_name: resolve the service container by labels,
+    # falling back to the standard <project>-<service>-1 name for older Compose versions.
+    param([Parameter(Mandatory = $true)][string]$Project, [Parameter(Mandatory = $true)][string]$Service)
+    $output = Invoke-QuietCommand -FilePath "docker" -Arguments @(
+        "ps", "--filter", "label=com.docker.compose.project=$Project",
+        "--filter", "label=com.docker.compose.service=$Service", "--format", "{{.ID}}")
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(([string]$output))) {
+        return (([string]$output) -split "`n")[0].Trim()
+    }
+    return "$Project-$Service-1"
+}
+
 function Assert-VolumeExistsOrCreate {
     # 换机恢复时卷可能尚不存在：此时创建同名空卷，确保恢复到与 compose 一致的名字。
     param([Parameter(Mandatory = $true)][string]$VolumeName)
@@ -250,14 +263,14 @@ foreach ($fileName in @("mathhub.sql", "uploads.tgz", "chroma.tgz")) {
 # ---------------------------------------------------------------------------
 Assert-DockerEngine
 
-$mysqlContainer = "$Project-mysql"
+$mysqlContainer = Resolve-ComposeContainerId -Project $Project -Service "mysql"
 $mysqlState = Get-ContainerState -Name $mysqlContainer
 if (-not $mysqlState.StartsWith("running")) {
     Fail "MySQL 容器 $mysqlContainer 未运行（当前状态：$mysqlState）。请先执行 docker compose -f docker-compose.prod.yml up -d mysql，再重新运行恢复。"
 }
 
-$backendState = Get-ContainerState -Name "$Project-backend"
-$aiState = Get-ContainerState -Name "$Project-ai-service"
+$backendState = Get-ContainerState -Name (Resolve-ComposeContainerId -Project $Project -Service "backend")
+$aiState = Get-ContainerState -Name (Resolve-ComposeContainerId -Project $Project -Service "ai-service")
 if ($backendState -eq "running" -or $aiState -eq "running") {
     Write-Host ""
     Write-Host "[警告] 检测到应用容器仍在运行（backend=$backendState，ai-service=$aiState）。" -ForegroundColor Yellow

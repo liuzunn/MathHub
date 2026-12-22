@@ -1,0 +1,172 @@
+{
+  "timestamp": "2026-12-13T12:07:01",
+  "tools": [
+    {
+      "slug": "python",
+      "name": "Python",
+      "category": "编程计算",
+      "summary": "用于数据分析、算法实现和科学计算。",
+      "officialUrl": "https://www.python.org/",
+      "iconKey": "python"
+    },
+    {
+      "slug": "zotero",
+      "name": "Zotero",
+      "category": "科研效率",
+      "summary": "文献收集、组织与引用管理工具。",
+      "officialUrl": "https://www.zotero.org/",
+      "iconKey": "zotero"
+    },
+    {
+      "slug": "latex",
+      "name": "LaTeX",
+      "category": "科研效率",
+      "summary": "用于高质量论文和技术文档排版。",
+      "officialUrl": "https://www.latex-project.org/",
+      "iconKey": "latex"
+    },
+    {
+      "slug": "mathematica",
+      "name": "Mathematica",
+      "category": "建模软件",
+      "summary": "符号计算、数值计算与可视化平台。",
+      "officialUrl": "https://www.wolfram.com/mathematica/",
+      "iconKey": "wolfram-mathematica"
+    },
+    {
+      "slug": "spss",
+      "name": "SPSS 统计分析",
+      "category": "数据分析",
+      "summary": "经典统计分析软件，覆盖描述统计、信度效度、t/F/卡方检验、相关与回归；适合问卷与实验数据的规范分析。MathHub 的「数据分析」模块提供 SPSS 风格的在线自动分析。",
+      "officialUrl": "https://www.ibm.com/products/spss-statistics",
+      "iconKey": null
+    }
+  ],
+  "years": {
+    "wuyi-mcm": [
+      2024,
+      2025,
+      2026
+    ],
+    "huawei-mcm": [
+      2024,
+      2025,
+      2026
+    ],
+    "huashu-mcm": [
+      2024,
+      2025,
+      2026
+    ],
+    "shenzhen-mcm": [
+      2024,
+      2025,
+      2026
+    ],
+    "tzmcm": [
+      2024,
+      2025,
+      2026
+    ],
+    "mathorcup": [
+      2024,
+      2025,
+      2026
+    ],
+    "dbss-mcm": [
+      2024,
+      2025,
+      2026
+    ],
+    "apmcm": [
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "cmcm": [
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "mcm-icm": [
+      2024,
+      2025,
+      2026
+    ]
+  },
+  "checks": [
+    {
+      "name": "tools endpoint",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "SPSS tool present",
+      "ok": true,
+      "detail": "{\"slug\": \"spss\", \"name\": \"SPSS 统计分析\", \"category\": \"数据分析\", \"summary\": \"经典统计分析软件，覆盖描述统计、信度效度、t/F/卡方检验、相关与回归；适合问卷与实验数据的规范分析。MathHub 的「数据分析」模块提供 SPSS 风格的在线自动分析。\", \"officialUrl\": \"https://www.ibm.com/products/spss-statistics\""
+    },
+    {
+      "name": "SPSS tool detail",
+      "ok": true,
+      "detail": "200"
+    },
+    {
+      "name": "competitions endpoint",
+      "ok": true,
+      "detail": "10"
+    },
+    {
+      "name": "recent years wuyi-mcm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years huawei-mcm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years huashu-mcm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years shenzhen-mcm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years tzmcm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years mathorcup",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years dbss-mcm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years apmcm",
+      "ok": true,
+      "detail": "years=[2023, 2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years cmcm",
+      "ok": true,
+      "detail": "years=[2023, 2024, 2025, 2026]"
+    },
+    {
+      "name": "recent years mcm-icm",
+      "ok": true,
+      "detail": "years=[2024, 2025, 2026]"
+    }
+  ],
+  "passed": true
+}

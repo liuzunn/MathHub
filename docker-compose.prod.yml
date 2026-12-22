@@ -9,7 +9,6 @@ x-logging: &default-logging
 services:
   mysql:
     image: mysql:8.4
-    container_name: mathhub-prod-mysql
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -29,7 +28,6 @@ services:
 
   ai-service:
     build: ./ai-service
-    container_name: mathhub-prod-ai-service
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -42,10 +40,17 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ai-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/internal/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    security_opt:
+      - no-new-privileges:true
 
   backend:
     build: ./backend
-    container_name: mathhub-prod-backend
     restart: unless-stopped
     logging: *default-logging
     environment:
@@ -66,22 +71,25 @@ services:
       AUTH_BOOTSTRAP_ADMIN_DISPLAY_NAME: ${AUTH_BOOTSTRAP_ADMIN_DISPLAY_NAME:-系统管理员}
     volumes:
       - uploads:/data/uploads
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       mysql:
         condition: service_healthy
       ai-service:
-        condition: service_started
+        condition: service_healthy
 
   web:
     build: ./frontend
-    container_name: mathhub-prod-web
     restart: unless-stopped
     logging: *default-logging
     ports:
       - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-8081}:80"
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   mysql-data:

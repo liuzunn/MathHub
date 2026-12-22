@@ -1,0 +1,100 @@
+<mxfile host="localhost">
+  <diagram id="7co5q0fw-ab7h" name="Page-1">
+    <mxGraphModel dx="1226" dy="822" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" parent="1" style="text;fontStyle=1;fontSize=14;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="图 1  AI 智能数据分析模块架构（Phase 12，最小改动）" vertex="1">
+          <mxGeometry height="24" width="430" x="91" y="54" as="geometry"/>
+        </mxCell>
+        <mxCell id="3" parent="1" style="rounded=1;fillColor=#f5f5f7;strokeColor=#9a9aa8;fontSize=12;fontColor=#333333;whiteSpace=wrap;html=1;" value="浏览器（Vue 3）&lt;br&gt;AnalysisPage.vue" vertex="1">
+          <mxGeometry height="90" width="150" x="63" y="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="4" parent="1" style="rounded=1;fillColor=#f5f5f7;strokeColor=#9a9aa8;fontSize=12;fontColor=#333333;whiteSpace=wrap;html=1;" value="MySQL&lt;br&gt;analysis_datasets / analysis_runs" vertex="1">
+          <mxGeometry height="66" width="120" x="72" y="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="5" parent="1" style="rounded=1;fillColor=#f5f5f7;strokeColor=#9a9aa8;fontSize=12;fontColor=#333333;whiteSpace=wrap;html=1;" value="uploads 卷（复用）&lt;br&gt;数据集文件" vertex="1">
+          <mxGeometry height="66" width="100" x="232" y="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="6" parent="1" style="swimlane;fillColor=#fbfbff;strokeColor=#c9c6f0;fontStyle=1;fontSize=13;fontColor=#4b4699;startSize=30;whiteSpace=wrap;html=1;" value="Spring Boot 业务 API（唯一授权点）" vertex="1">
+          <mxGeometry height="330" width="288" x="348" y="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="7" parent="6" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="AnalysisController&lt;br&gt;/api/v1/analysis/**" vertex="1">
+          <mxGeometry height="48" width="200" x="44" y="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="8" parent="6" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="AnalysisService&lt;br&gt;授权 · 落盘 · 落库 · 审计 · 单飞" vertex="1">
+          <mxGeometry height="48" width="200" x="44" y="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="9" parent="6" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="AiInternalClient&lt;br&gt;手写 multipart + 内部 key" vertex="1">
+          <mxGeometry height="48" width="200" x="44" y="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="10" parent="6" style="text;fontSize=10;fontColor=#777777;whiteSpace=wrap;html=1;" value="复用：对象级授权 / PageResponse / 审计 / 统一错误映射" vertex="1">
+          <mxGeometry height="50" width="200" x="44" y="255" as="geometry"/>
+        </mxCell>
+        <mxCell id="11" parent="1" style="swimlane;fillColor=#fbfbff;strokeColor=#c9c6f0;fontStyle=1;fontSize=13;fontColor=#4b4699;startSize=30;whiteSpace=wrap;html=1;" value="FastAPI AI 服务（内网 · 无状态）" vertex="1">
+          <mxGeometry height="400" width="252" x="672" y="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="12" parent="11" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="analysis router&lt;br&gt;/internal/analysis/profile | run | report" vertex="1">
+          <mxGeometry height="56" width="170" x="41" y="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="13" value="统计引擎&lt;br&gt;numpy + pandas + scipy&lt;br&gt;（确定性数值）" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" vertex="1" parent="11"><mxGeometry x="41" y="122" width="170" height="48" as="geometry"/></mxCell>
+        <mxCell id="14" parent="11" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="AI 解读&lt;br&gt;只读结果 JSON · 数字回查" vertex="1">
+          <mxGeometry height="48" width="170" x="41" y="182" as="geometry"/>
+        </mxCell>
+        <mxCell id="15" parent="11" style="rounded=1;fillColor=#ecebff;strokeColor=#6d64c8;fontSize=12;fontColor=#2b2b3d;whiteSpace=wrap;html=1;" value="报告生成&lt;br&gt;python-docx · 三线表" vertex="1">
+          <mxGeometry height="48" width="170" x="41" y="242" as="geometry"/>
+        </mxCell>
+        <mxCell id="16" parent="11" style="text;fontSize=10;fontColor=#777777;whiteSpace=wrap;html=1;" value="不保存文件 · 不连数据库 · 不写 Chroma&lt;br&gt;解读失败仍返回统计结果" vertex="1">
+          <mxGeometry height="50" width="170" x="41" y="315" as="geometry"/>
+        </mxCell>
+        <mxCell id="17" parent="1" style="rounded=1;fillColor=#f5f5f7;strokeColor=#9a9aa8;fontSize=12;fontColor=#333333;whiteSpace=wrap;html=1;" value="Ollama&lt;br&gt;qwen2.5:7b（本机）" vertex="1">
+          <mxGeometry height="60" width="150" x="723" y="500" as="geometry"/>
+        </mxCell>
+        <mxCell id="18" parent="1" style="text;fontSize=10;fontColor=#777777;whiteSpace=wrap;html=1;" value="紫色 = Phase 12 新增&lt;br&gt;灰色 = 复用现有基础设施&lt;br&gt;Chroma / embedding 检索链不参与本模块&lt;br&gt;原始数据不出本机、不进大模型" vertex="1">
+          <mxGeometry height="100" width="240" x="72" y="455" as="geometry"/>
+        </mxCell>
+        <mxCell id="20" edge="1" parent="1" source="3" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;startArrow=block;strokeColor=#6d64c8;fontColor=#4b4699;fontSize=9;entryX=0;entryY=0.6;html=1;exitX=1;exitY=0.20889;exitDx=0;exitDy=0;" target="7" value="上传 / 运行 / 报告下载&lt;br&gt;（会话 + CSRF）">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="21" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" edge="1" parent="1" source="7" target="8"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="22" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" edge="1" parent="1" source="8" target="9"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="23" value="内部调用：file + spec&lt;br&gt;返回：结果 JSON / docx" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;startArrow=block;strokeColor=#6d64c8;fontColor=#4b4699;fontSize=9;exitX=1;exitY=0.5;entryX=0;entryY=0.5;html=1;" edge="1" parent="1" source="9" target="12"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="24" edge="1" parent="1" source="8" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0;exitY=0.75;entryX=0.5;entryY=0;html=1;" target="4" value="JDBC">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="300" y="241"/>
+              <mxPoint x="300" y="325"/>
+              <mxPoint x="132" y="325"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="25" edge="1" parent="1" source="8" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0;exitY=0.25;entryX=0.5;entryY=0;html=1;" target="5" value="LocalFileStorage">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="324" y="217"/>
+              <mxPoint x="324" y="325"/>
+              <mxPoint x="282" y="325"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="26" edge="1" parent="1" source="12" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="13" value="run（计算）">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="27" edge="1" parent="1" source="13" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="14" value="结果 JSON · 数字回查">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="28" edge="1" parent="1" source="14" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontSize=10;fontColor=#4b4699;exitX=0.5;exitY=1;entryX=0.5;entryY=0;html=1;" target="15" value="文字 + 结果">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="29" edge="1" parent="1" source="14" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;strokeColor=#6d64c8;fontColor=#4b4699;fontSize=9;exitX=1;exitY=0.5;entryX=1;entryY=0.5;html=1;" target="17" value="只发列名 + 聚合统计">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="942" y="256"/>
+              <mxPoint x="942" y="530"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

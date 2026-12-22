@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import AppHeader from '../components/AppHeader.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import ResourcePreviewDialog from '../components/ResourcePreviewDialog.vue'
-import { isPreviewable, type PreviewTarget } from '../components/resourcePreview'
+import type { PreviewTarget } from '../components/resourcePreview'
 import { usePagination, type PageEnvelope } from '../composables/usePagination'
 
 type Me = { id: number; username: string; displayName: string; roles: string[] }
@@ -91,7 +91,7 @@ function statusLabel(value: string) {
   return statusLabels[value] ?? value
 }
 function canPreview(item: Resource) {
-  return isPreviewable(item.mimeType)
+  return item.status === 'published' || item.status === 'ready'
 }
 function mimeLabel(mime: string | null) {
   if (!mime) return '文件'
@@ -103,6 +103,16 @@ function mimeLabel(mime: string | null) {
 }
 function openPreview(item: Resource) {
   previewTarget.value = { id: item.id, title: item.title, mimeType: item.mimeType }
+}
+const previewableResources = computed(() => resources.value.filter(canPreview))
+function previewCourse() {
+  const first = previewableResources.value[0]
+  if (first) {
+    openPreview(first)
+  } else {
+    notice.value = '这门课程还没有可在线预览的资料。'
+    noticeTone.value = 'error'
+  }
 }
 function memberRoleLabel(value: string) {
   return value === 'teacher' ? '教师' : '学生'
@@ -319,6 +329,7 @@ watch(selectedUserId, () => {
           </div>
           <div class="course-hero-side">
             <span class="badge" :class="course.status">{{ statusLabel(course.status) }}</span>
+            <button v-if="previewableResources.length" class="ghost" type="button" @click="previewCourse">预览课程</button>
             <div v-if="isStaff" class="quick-links" aria-label="教师快捷入口">
               <RouterLink to="/teacher/resources">资源管理</RouterLink>
               <RouterLink to="/teacher/knowledge">知识管理</RouterLink>

@@ -555,3 +555,73 @@ docker run --rm -v "${PWD}\ai-service\tests:/service/tests:ro" mathhub-prod-ai-s
 - 明确不做：域名/证书/HTTPS 公网入口、Redis 共享会话与限速、Prometheus/Grafana、多实例、停机窗口。
 - 最终验证（2026-11-09）：后端 151 例、前端 42 例、E2E 27 条通过；生产 8081 健康。
 - 将来若公网部署，按 [Deployment-Window-B5.md](Deployment-Window-B5.md) 恢复执行，不影响当前答辩。
+
+## 15. Phase 12 批 A 智能数据分析（2026-12-01）
+
+范围：V6 两表、Spring `analysis` 模块（上传/画像/运行/报告/授权/审计）、ai-service `analysis` 包（profile/run/report）、前端 `/analysis` 页、CI `ai-tests`；不包含异步、图表、EFA/中介/多重比较（P1）。
+
+| # | 验收项 | 结果 | 证据/复现方式 |
+|---|---|---|---|
+| 15.1 | 后端编译与测试（既有 151 例 + 新增 analysis 测试） | ✅ **210 tests, 0 failures**（151 既有 + 59 新增） | `cd backend; mvn -B test`（2026-12-01 本机实测，exit 0） |
+| 15.2 | 前端单测与构建（既有 42 例 + 新增 AnalysisPage） | ✅ **51 tests 全绿**，`vue-tsc + vite build` 成功（AnalysisPage chunk 19.92 kB） | `cd frontend; npm run test:unit; npm run build`（2026-12-01 本机实测，exit 0） |
+| 15.3 | AI 服务测试（parser 既有 + analysis 新增） | ✅ **40 tests OK**（含既有 parser 3 例） | `cd ai-service; $env:AI_INTERNAL_KEY="test-key"; python -m unittest discover -s tests -v`（exit 0） |
+| 15.4 | parser-only 兼容：只装 requirements-parser.txt 时可 `import app.main`，数值测试 skip | ✅ 临时 venv 实测：`import app.main` OK；40 tests 中 **36 skipped**（parser/惰性导入用例执行）；Lead 复验 import app.main 时 numpy/pandas 均未加载 | CI ai-tests 新增 parser-only venv 步骤；本地 venv 实测 |
+| 15.5 | 上传→画像→运行→结果→Word 导出全链路（开发栈） | ✅ **全链路通过**：MySQL 8.0.44（隔离 datadir，3307，Flyway V1–V6 成功）→ Spring 8080 → AI 8000 → Vite 5173；admin 登录 → 上传 176×21 → ready → run 200（47.5 s，succeeded，model=qwen2.5:7b，interpretation 480 字）→ 历史 total=1 → 报告 200（50,485 B，14 表，含 AI 段）；Playwright UI 再次运行 8.2 s（12 表、AI 509 字）并成功导出 docx | 证据：`docs/analysis/acceptance/01-analysis-results.png`、`02-ui-run-results.png`、`03-upload-state.png`、`e2e-report.docx`、`ui-export-report.docx`、`db-evidence.txt` |
+| 15.6 | 授权：个人/课程数据集读、删、下载、报告；越权 404 | ✅ 真机：匿名列表 401；缺 CSRF 上传 403；非法文件类型 415；student01 跨账号 GET dataset/run/report/download 与 POST run **全 404**，列表为空；admin 正常；methods 返回 13 项；报告头 `application/vnd...wordprocessingml.document` + RFC 5987 文件名 | 复现脚本/记录见 `docs/analysis/08-验收运行手册.md`；`AnalysisAuthorizationServiceTest` 14 例 |
+| 15.7 | 失败与降级：画像失败可重试、AI 不可用/解读失败仍返回统计 | ✅ 单元测试覆盖画像失败/重试、AI 502/422、解读 null 仍 succeeded；AI 服务层真机停 Ollama 已验证 run 200 + interpretation=null + `ollama_unavailable`；全栈「停 AI 服务」路径由后端单测覆盖，未单独制造失败 run | `AnalysisServiceTest`、`ai-service/tests/test_narrative.py` |
+| 15.8 | 审计动作 `analysis.dataset.uploaded/deleted`、`analysis.run.created` 可在管理台检索 | ✅ 真机 `GET /api/v1/admin/audit` 返回 5 条：`analysis.dataset.uploaded` ×2、`analysis.run.created` ×2、`user.created` ×1；Playwright 打开管理台成功（审计区加载，截图 `acceptance/04-admin-audit.png`），未逐条点验每个标签 | `docs/analysis/acceptance/db-evidence.txt`；`AdminDashboardPage.vue` |
+
+命令基线：`cd backend; mvn -B test`；`cd frontend; npm run test:unit; npm run build`；`cd ai-service; python -m unittest discover -s tests -v`。
+
+> **已知限制/遗留**：① 本次 E2E 使用本机隔离 MySQL 8.0.44（datadir `C:/path/to/data-mathhub-accept`，端口 3307），不是 `docker-compose.prod.yml`；生产 compose 仍需 Docker Desktop 可用；V6 迁移已实际执行成功；② AI 调用未加单请求 read timeout（Nginx 300s 兜底，批次 C 抽传输层统一处理）；③ 批 A 的 `/run` 解读字段在批 B 已接入（见 §16）；④ 全栈「停 AI 服务」路径未制造失败 run（后端单测覆盖），管理台审计页 UI 未逐页点验。启动/复现见 [08-验收运行手册.md](analysis/08-验收运行手册.md)。
+
+## 16. Phase 12 批 B AI 解读与运行历史（2026-12-01）
+
+范围：AI `/internal/analysis/run` 追加 `interpretation/interpretation_error/model`（Ollama 契约 B 最小版 + 数字回查 + 降级）；后端报告附加已入库解读；前端数据集运行历史/回看。不包含契约 A/C、异步、图表与 P1 方法。
+
+| # | 验收项 | 结果 | 证据/复现方式 |
+|---|---|---|---|
+| 16.1 | AI 服务测试（既有 40 例 + 新增） | ✅ **53 tests OK**（既有 40 + 新增 13） | `cd ai-service; $env:AI_INTERNAL_KEY="test-key"; python -m unittest discover -s tests -v`（2026-12-01，exit 0） |
+| 16.2 | 后端测试（既有 210 例 + 报告附加解读测试） | ✅ **213 tests, 0 failures**（+3） | `cd backend; mvn -B test`（exit 0） |
+| 16.3 | 前端测试与构建（既有 51 例 + 历史/回看用例） | ✅ **57 tests 全绿**，build 成功 | `cd frontend; npm run test:unit; npm run build`（exit 0） |
+| 16.4 | Ollama 真机 smoke：`/run` 返回非空 interpretation，数字回查通过；Ollama 停止时统计仍 200、interpretation=null | ✅ 真机：run 200、4.6 s、interpretation 303 字、model=qwen2.5:7b、error=null（数字回查通过）；停 Ollama 后：run 200、7 个分析、interpretation=null、error=`ollama_unavailable` | 本机 Ollama + `POST /internal/analysis/run`；首次 cold smoke 30 s 超时后已将超时调为 90 s、`num_predict=420` |
+| 16.5 | 报告含解读时出现「AI 解读（仅供参考，需人工核对）」段，无解读时不变 | ✅ 真机 docx：含 AI 段（has_ai_section=True），14 张表、96 段；无/空白解读回归由单测覆盖且表格单元格完全一致 | 生成 docx + python-docx 文本检查；`test_report.py` |
+| 16.6 | 前端运行历史/回看可用（列表 envelope、点击回看、运行后刷新） | ✅ **UI Playwright 真机通过**：admin 登录 → `/analysis` → 选数据集（21 变量）→ 历史条目回看（12 表、AI 480 字）→ 导出 docx；再通过 UI 新建运行（8.2 s、12 表、AI 509 字）→ 上传第二个数据集（notice 成功、列表 2 条）；浏览器无 console error | 截图 `docs/analysis/acceptance/01–03*.png`；`ui-export-report.docx`；Vitest 57 例 |
+
+> **复跑（2026-12-12 10:19）**：一键脚本 `docs/analysis/acceptance/run-acceptance.ps1` → **API 27/27 PASS + UI 9/9 PASS**（8.5 s、12 表、AI 312 字、报告 14 表含 AI 段、无 console error），证据 `docs/analysis/acceptance/latest/`。
+>
+> **已知限制**：① 本次全栈 E2E 使用隔离本机 MySQL（3307）+ 开发栈，非生产 compose；② 数字回查为契约 B 的 L1 存在性校验，无重试/句级裁剪/L3 语义校验；③ 报告 AI 段仅为已入库解读的展示，不改变统计表；④ 首次 Ollama 请求含模型加载，冷启动可能接近 90s 超时，演示前建议预热；⑤ 全栈「停 AI 服务」路径未制造失败 run（单元测试覆盖）。批 B 计划见 [07-批B实施计划与进度.md](analysis/07-批B实施计划与进度.md)。
+
+## 17. Phase 12 Docker 全栈验收与内容更新（2026-12-12）
+
+范围：用 `docker-compose.prod.yml`（项目名 `mathhub-accept`）重建全栈；工具目录加入 SPSS；竞赛栏目补齐 2024–2026；导入 3 份课程资料并验证 AI 助手回答；复跑全部分析验收。
+
+| # | 验收项 | 结果 | 证据 |
+|---|---|---|---|
+| 17.1 | Docker 全栈构建/启动：web/backend/ai-service/mysql，Flyway V1–V8 | ✅ 4 容器 healthy；前端 8081、API 200；V1–V8 应用成功 | `docs/analysis/09-Docker验收与内容更新.md` |
+| 17.2 | 修复 Docker 上传卷权限缺陷（命名卷 root 导致 500） | ✅ 新增 `backend/docker-entrypoint.sh`，chown 后 su-exec 降权；上传/发布恢复 | `backend/Dockerfile`、`backend/docker-entrypoint.sh` |
+| 17.3 | SPSS 工具加入目录 | ✅ `GET /api/v1/tools` 含 `spss`；`/tools` UI 可见 | `docker-latest/tools.png`、`catalog-result.json` |
+| 17.4 | 竞赛栏目近三年（2024/2025/2026） | ✅ 10 个竞赛均含三年 problem 条目；2026 另有 4 条论文占位 | `catalog-result.json`、`competition.png` |
+| 17.5 | 导入课程资料并发布索引 | ✅ 3 个 DOCX/PPTX 上传+发布；课程 id=1；student01 为成员 | `course-import.json` |
+| 17.6 | AI 助手基于课程资料回答（带引用） | ✅ 3 个问题均非拒答、各 5 条引用；UI 无 console error | `course-import.json`、`assistant.png` |
+| 17.7 | AI 引用可打开：站内预览弹窗 + 引用位置/片段 + 下载入口 | ✅ 点击引用弹窗打开；DOCX/PPTX 明确提示下载；截图 `citation-preview.png` | `docker-latest/feature-ui.json` |
+| 17.8 | 首页「最新资料」样式修复 | ✅ 卡片网格布局、格式徽标、两行标题截断、悬浮效果、窄屏适配 | `docker-latest/home-latest.png`、`feature-ui.json` |
+| 17.9 | 竞赛详情/课程详情滚动解锁 | ✅ 修复预览弹窗无条件锁 `body` 滚动；滚轮实测 scrollY 增加；截图 `competition-scroll.png` | `docker-latest/feature-ui.json` |
+| 17.10 | 课件下载与「预览课程」 | ✅ 下载 DOCX 37,938 B；课程详情「预览课程」打开文本预览（段落 1–13），截图 `course-preview.png` | `docker-latest/feature-ui.json`、`courseware-download.docx` |
+| 17.11 | 统一 Docker 验收脚本 | ✅ **81/81 PASS**（catalog 14 + course/AI 11 + analysis API 27 + analysis UI 9 + feature UI 20） | `docker-latest/acceptance-report.txt` |
+
+> 本机验收地址 http://127.0.0.1:8081/login；凭据见 `.workbuddy/acceptance-credentials.local.md`（gitignored）。Docker 镜像构建约 30 分钟（首次拉取 Python 依赖），启动后验收约 2 分钟。
+
+## 18. 工程质量打磨（2026-12-13）
+
+范围：Compose 健康依赖与容器隔离、CI 配置校验、预览弹窗焦点管理、资源文本预览测试、分析页文案澄清。完整记录见 [Quality-Polish-2026-12-13](Quality-Polish-2026-12-13.md)。
+
+| # | 验收项 | 结果 | 证据/命令 |
+|---|---|---|---|
+| 18.1 | Compose 健康检查与依赖顺序 | ✅ AI/backend/web 均 healthy；backend 等 AI healthy、web 等 backend healthy | `docker compose -f docker-compose.prod.yml -p mathhub-accept ps` |
+| 18.2 | 容器名不再硬编码，项目可隔离 | ✅ 当前为 `mathhub-accept-{web,backend,ai-service,mysql}-1` | 同上 |
+| 18.3 | Compose 配置校验入 CI | ✅ `docker compose -f docker-compose.prod.yml config -q` exit 0 | `.github/workflows/ci.yml` |
+| 18.4 | 资源文本预览接口回归测试 | ✅ 216 后端测试（+3：匿名 401、越权 403、正常 chunks） | `cd backend; mvn -B test` |
+| 18.5 | 预览弹窗滚动锁/文本预览/焦点回归测试 | ✅ 59 前端测试（+2），`vue-tsc` + Vite build 成功 | `cd frontend; npm run test:unit; npm run build` |
+| 18.6 | 全栈回归 | ✅ 81/81 PASS；4 容器 healthy；AI 53 tests OK | `docker-latest/acceptance-report.txt` |
+| 18.7 | 备份脚本适配无固定容器名 | ✅ 按 Compose project+service 标签动态解析；备份生成 sql/tgz/manifest，4 容器 healthy | `scripts/backup.ps1 -Project mathhub-accept` |

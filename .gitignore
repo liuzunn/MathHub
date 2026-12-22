@@ -11,6 +11,10 @@ ai-service/.venv38/
 ai-service/__pycache__/
 ai-service/**/__pycache__/
 ai-service/var/
+__pycache__/
+*.pyc
+prototype/**/.venv/
+prototype/**/var/
 .idea/
 .vscode/
 *.log
@@ -22,3 +26,8 @@ backups/
 
 # Playwright failure artifacts
 frontend/test-results/
+
+# Third-party research snapshots: keep locally for fact-checking only; do not redistribute.
+# The access log (URLs/timestamps) is safe to publish.
+docs/analysis/research/raw/*
+!docs/analysis/research/raw/evidence-access-log.txt

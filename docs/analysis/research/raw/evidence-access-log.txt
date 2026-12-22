@@ -1,0 +1,40 @@
+# 公开取证记录（访问时间：2026-11-30 22:00–22:10 Asia/Shanghai；仅访问公开页面与公开静态资源，未登录、未绕过任何付费/权限）
+# 浏览器 UA: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36
+
+时间(UTC) | 方法 | URL | HTTP | 说明
+2026-11-30T14:02Z | GET | https://www.spsspro.com/ | 200 | 首页；Vue2 前端、AI 能力宣传
+2026-11-30T14:02Z | GET | https://spssau.com/ | 200 | 首页；sea.js/jQuery
+2026-11-30T14:02Z | GET | https://www.s-hub.cn/help/linkup/257510.html | 200 | 第三方连接器（SPSSPRO 信度/效度动作）
+2026-11-30T14:03Z | GET | https://spssau.com/aireports.html | 200 | AI 分析报告产品页/计费
+2026-11-30T14:03Z | GET | https://spssau.com/aiagent.html | 200 | AI Agent 产品页
+2026-11-30T14:03Z | GET | https://spssau.com/help.html | 200 | 帮助中心索引
+2026-11-30T14:03Z | GET | https://www.spsspro.com/help/ | 200 | SPSSPRO 帮助中心（jQuery）
+2026-11-30T14:03Z | GET | https://www.spsspro.com/price/ | 200 | 会员价格页；API 服务码/API 导出
+2026-11-30T14:04Z | GET | https://spssau.com/helps/ai/aiagent.html | 200 | AI Agent 使用介绍（上传/对话/工具卡/报告导出）
+2026-11-30T14:04Z | GET | https://spssau.com/helps/ai/aireports.html | 200 | AI 分析报告简介（四步/可追溯/计费）
+2026-11-30T14:04Z | GET | https://spssau.com/helps/ai/aiagentskill.html | 200 | AI Agent 技巧（工具卡/追问/上限）
+2026-11-30T14:05Z | GET | https://spssau.com/helps/basics/uploaddatas.html | 200 | 上传格式/编码/10MB/5万行/1024列
+2026-11-30T14:05Z | GET | https://spssau.com/helps/otherdocuments/algorithm.html (快照) | - | 算法手册链接（未逐页取证）
+2026-11-30T14:05Z | GET | https://spsspro.com/help/linear-regression/ | 200 | 输出结果 + 智能分析模板
+2026-11-30T14:05Z | GET | https://spssau.com/helps/conometricstudy/olsregression.html | 200 | 三线表简化格式 + 文字分析模板
+2026-11-30T14:06Z | GET | https://spssau.com/helps/ai/aireportskill.html | 200 | AI 报告能力边界
+2026-11-30T14:06Z | GET | https://www.spsspro.com/terms/ | 200 | 服务协议
+2026-11-30T14:06Z | GET | https://spssau.com/legal.html | 200 | 版权声明
+2026-11-30T14:06Z | GET | https://spssau.com/privacy.html | 200 | 隐私政策
+2026-11-30T14:07Z | GET | https://www.spsspro.com/robots.txt | 200 | Allow: /
+2026-11-30T14:07Z | GET | https://spssau.com/robots.txt | 404 | 无 robots.txt
+2026-11-30T14:07Z | GET | https://s0.spsspro.com/sp-webfed/js/app.044bf533.js | 200 | 首页公开引用的 webpack runtime
+2026-11-30T14:07Z | GET | https://s0.spsspro.com/sp-webfed/js/chunk-6bb37888.4707146e.js | 200 | 公开接口路径（/v1/*、/algorithm/*）
+2026-11-30T14:07Z | GET | https://s0.spsspro.com/sp-openapifed/js/chunk-69fcb9d0.9be02f09.js | 200 | 开放接口文档页加载的公开 chunk（签名/Schema）
+2026-11-30T14:07Z | GET | https://openapi.spsspro.com/dev_doc/开放平台介绍 | 200 | 开放接口平台文档（SPA）
+2026-11-30T14:08Z | GET | https://ai.spssau.com/ | 200 | AI Agent 前端 HTML（公开）
+2026-11-30T14:08Z | GET | https://ai.spssau.com/static/js/app.js | 200 | 前端 app.js（接口/SSE/工具卡/导出）
+2026-11-30T14:08Z | GET | https://ai.spssau.com/static/js/viz-charts.js | 200 | 图表（Plotly/Cytoscape）
+2026-11-30T14:08Z | GET | https://ai.spssau.com/api/status | 401 | 需登录；未尝试登录
+2026-11-30T14:08Z | GET | https://chatspss.cn/ | 200 | ChatSPSS 官网（React SPA）
+2026-11-30T14:08Z | GET | https://chatspss.cn/robots.txt | 200 | 允许抓取，/help/ 白名单
+2026-11-30T14:08Z | GET | https://chatspss.cn/static/js/main.d54743ae.ic1.js | 200 | 前端资源；/api/chatr/* 少量公开调用
+2026-11-30T14:08Z | GET | https://spssau.com/helps/accountsrelated/membertypedetail.html | 200 | 免费版限制/Agent 不要求会员
+2026-11-30T14:08Z | GET | https://spssau.com/helps/otherdocuments/threelinetable.html | 200 | 三线表规范
+
+# 未获取/受限说明：ai.spssau.com/api/status 返回 401；知乎文章 https://zhuanlan.zhihu.com/p/31232631117 返回 403；SPSSAU/SPSSPRO 需登录的分析结果页面未访问；未调用任何需鉴权接口、未上传数据。

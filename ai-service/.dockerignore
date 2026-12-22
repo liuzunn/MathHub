@@ -1,7 +1,10 @@
-.venv
-.venv38
-__pycache__
-**/__pycache__
-tests
+__pycache__/
 *.pyc
-.git
+.venv/
+.venv-parser/
+.parser-venv/
+var/
+tests/
+.git/
+.gitignore
+*.log
